@@ -150,6 +150,7 @@ import {
     devicePixelSize,
     nearlySameStreamSize,
 } from './util/StreamResolution.js';
+import { duoAutoSize, measureDuoPane } from './ui/duo/duoLayout.js';
 import {
     hardwareDecodeLimit,
     knownHardwareDecodeLimit,
@@ -3171,14 +3172,20 @@ export const MoonlightApp = {
         if (!codecOverride) await this._guardAutoCeiling(askAt, streamingSettings);
         const size = sizeAt(autoMaxHeightFor(this._autoCeilingBudget()));
         const budgeted = this._applyPixelBudget(streamingSettings, size, choice.mode, fpsAuto);
-        const bounded = this._capToDecoder(budgeted, decodeLimit);
+        let bounded = this._capToDecoder(budgeted, decodeLimit);
+        // Unfolded Duo, Auto: ask for the top pane, so a virtual display
+        // matches the picture instead of a 1080p desktop with bars.
+        const duoSize = duoAutoSize(choice.mode, measureDuoPane());
+        if (duoSize) bounded = this._capToDecoder(duoSize, decodeLimit);
+        this._duoSizeApplied = !!duoSize;
         if (this._autoCeiling) this._autoCeiling.weigh(askAt, choice.mode === 'auto' || fpsAuto);
         this._applyResolvedSize(streamingSettings, bounded);
         if (IS_TV) this._warnTvOverAsk(streamingSettings, choice.mode === 'auto' && fpsAuto);
         // A gamescope session keeps the size it was started at (a new size
         // would only find it again, framed): turning the phone relaunches
         // nothing there.
-        this._sizeFollowsScreen = size.followsScreen && app?.isGamescope !== true;
+        this._sizeFollowsScreen =
+            (this._duoSizeApplied || size.followsScreen) && app?.isGamescope !== true;
         this._sizeOnVirtualDisplay = app?.isMadeForStream === true;
         // The ladder's session-only rung and bitrate outrank the choice: a
         // relaunch through here (a codec fallback under congestion) keeps
@@ -3197,7 +3204,10 @@ export const MoonlightApp = {
             streamingSettings.stream_aspect_forced === true
                 ? streamingSettings.stream_aspect
                 : 'auto';
-        if (size.aspect) {
+        if (duoSize && bounded.aspect) {
+            streamingSettings.stream_aspect = bounded.aspect;
+            this._aspectAuto = nativeHost;
+        } else if (size.aspect) {
             streamingSettings.stream_aspect = size.aspect;
             // The native host still states the shape it settled on, and that
             // is worth remembering for the next fixed-rung launch.
@@ -3209,13 +3219,15 @@ export const MoonlightApp = {
                 : chosenAspect;
         }
         streamingSettings.follow_display_shape = nativeHost;
+        const asked = duoSize ? bounded : size;
         console.log(
             '[MW] Resolution ' +
                 choice.mode +
+                (duoSize ? ' (duo pane)' : '') +
                 ' → ' +
-                (size.height || 'native') +
-                (size.aspect ? ' @ ' + size.aspect : '') +
-                (size.fitBox ? (size.allowUpscale ? ' (box, may upscale)' : ' (box)') : ''),
+                (asked.height || 'native') +
+                (asked.aspect ? ' @ ' + asked.aspect : '') +
+                (asked.fitBox ? (asked.allowUpscale ? ' (box, may upscale)' : ' (box)') : ''),
         );
 
         try {
@@ -4283,7 +4295,7 @@ export const MoonlightApp = {
      * was asked for while the first was still being set (15/10/2026).
      */
     _onClientScreenChanged(device) {
-        if (!this._sizeFollowsScreen || this._nav.overlay !== 'streaming') return;
+        if (this._nav.overlay !== 'streaming') return;
         if (this._standbyView || this._standbyLaunching || this._relaunching) {
             clearTimeout(this._screenRecheckTimer);
             this._screenRecheckTimer = setTimeout(
@@ -4314,6 +4326,12 @@ export const MoonlightApp = {
                 },
             );
         const size = sizeAt(autoMaxHeightFor(this._autoCeilingBudget()));
+        // A fold, an unfold, or a forced split changes the request even when
+        // this screen's landscape size (what Auto normally follows) did not.
+        // Decided before the fps rewrite below, which must not touch a stream
+        // this callback is not going to relaunch.
+        const duoSize = duoAutoSize(choice.mode, measureDuoPane());
+        if (!this._sizeFollowsScreen && !duoSize && !this._duoSizeApplied) return;
         // The new screen carries its own budget: a window moved from a 1080p
         // monitor to a 4K one asks for more pixels, and the pair is weighed
         // again before anything is relaunched. An Auto rate is read from the
@@ -4325,10 +4343,12 @@ export const MoonlightApp = {
         if (fpsAuto) settings.stream_fps = autoFps() || settings.stream_fps;
         const askedFps = settings.stream_fps;
         const decodeLimit = knownHardwareDecodeLimit(settings.video_codec);
-        const bounded = this._capToDecoder(
+        let bounded = this._capToDecoder(
             this._applyPixelBudget(settings, size, choice.mode, fpsAuto),
             decodeLimit,
         );
+        if (duoSize) bounded = this._capToDecoder(duoSize, decodeLimit);
+        this._duoSizeApplied = !!duoSize;
         if (
             nearlySameStreamSize(bounded, {
                 height: settings.stream_height,
@@ -4541,6 +4561,7 @@ export const MoonlightApp = {
         };
         sv.onHostDisplayFormat = (msg) => this._onHostDisplayFormat(msg);
         sv.onClientScreenChanged = (device) => this._onClientScreenChanged(device);
+        sv.onDuoLayoutChanged = () => this._onClientScreenChanged(devicePixelSize());
         // onLive: the first picture on screen — the rung it came by works.
         sv.onLive = () => this._noteRungCarried();
         sv.autoCeilingIdle = () => !!(this._standbyView || this._relaunching);

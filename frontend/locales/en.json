@@ -1448,5 +1448,15 @@
     },
     "handoff": {
         "reopen": "This link has already been used or has expired. Open MoonlightWeb again from the taskbar."
+    },
+    "duo": {
+        "toggle": "Duo",
+        "toggleAuto": "Duo layout: automatic when the screen is unfolded",
+        "toggleOn": "Duo layout: on in portrait",
+        "toggleOff": "Duo layout: off",
+        "keys": "Keys",
+        "pad": "Pad",
+        "touch": "Touch",
+        "trackpad": "Trackpad"
     }
 }

@@ -602,6 +602,12 @@ export class StreamViewKeyboard {
      * @this {StreamViewInstance}
      *  Must run inside a user gesture (button tap / 3-finger tap). */
     _showVirtualKeyboard() {
+        // Duo layout has its own keyboard. The system one would resize the
+        // page and cover the picture.
+        if (this._duo && this._duo.active()) {
+            this._duo._panel && this._duo._panel.setMode('keys');
+            return;
+        }
         // A guest without keyboard: the 3-finger tap opens nothing either.
         if (!this._kbdCapture || !this._mouseAllowed) return;
         this._resetKbdCapture();

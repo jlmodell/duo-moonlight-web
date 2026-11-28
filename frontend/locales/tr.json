@@ -1448,5 +1448,15 @@
     },
     "handoff": {
         "reopen": "Bu bağlantı zaten kullanıldı veya süresi doldu. MoonlightWeb'i görev çubuğundan yeniden açın."
+    },
+    "duo": {
+        "toggle": "Duo",
+        "toggleAuto": "Duo düzeni: ekran açıldığında otomatik",
+        "toggleOn": "Duo düzeni: dikeyde açık",
+        "toggleOff": "Duo düzeni: kapalı",
+        "keys": "Klavye",
+        "pad": "Kol",
+        "touch": "Dokunmatik",
+        "trackpad": "İzleme dörtgeni"
     }
 }

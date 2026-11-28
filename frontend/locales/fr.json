@@ -1448,5 +1448,15 @@
     },
     "handoff": {
         "reopen": "Ce lien a déjà servi ou a expiré. Rouvrez MoonlightWeb depuis la barre des tâches."
+    },
+    "duo": {
+        "toggle": "Duo",
+        "toggleAuto": "Disposition Duo : automatique une fois l'écran déplié",
+        "toggleOn": "Disposition Duo : activée en portrait",
+        "toggleOff": "Disposition Duo : désactivée",
+        "keys": "Clavier",
+        "pad": "Manette",
+        "touch": "Tactile",
+        "trackpad": "Pavé tactile"
     }
 }

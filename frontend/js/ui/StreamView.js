@@ -186,6 +186,7 @@ import { StreamViewTouch } from './StreamViewTouch.js';
 import { StreamViewTouchPad } from './StreamViewTouchPad.js';
 import { StreamViewPen } from './StreamViewPen.js';
 import { StreamViewFullscreen } from './StreamViewFullscreen.js';
+import { DuoController } from './duo/DuoController.js';
 import { flushClientLog, refreshClientLog, serverDiag } from '../util/ClientLog.js';
 import { scheduleErrorTrail } from '../util/ErrorTrail.js';
 import { UltraPlayer, presentMode, ultraPlayerSupported } from '../stream/ultra/UltraPlayer.js';
@@ -2549,6 +2550,9 @@ export class StreamView {
         // over the video element.
         this.inputEl = /** @type {HTMLElement} */ (el.querySelector('#stream-input-layer'));
         this.inputEl.style.touchAction = 'none';
+        // Unfolded Duo: picture on top, controls underneath. A standby view
+        // mounts it when it is promoted (activate).
+        if (!this._standby) this._mountDuoLayout();
         // The split screen's button, above the input layer: nothing of a press
         // on it reaches the host, and it takes no focus (a Space for the host
         // would press it again).
@@ -4607,6 +4611,7 @@ export class StreamView {
         this._revealStreamControls();
         this._acquireWakeLock();
         this.bindEvents();
+        this._mountDuoLayout();
         if (this._gamepadManager) this._gamepadManager.start();
         // The live leg's microphone goes with it; this one sends from now on.
         if (this._mic) this._mic.release();
@@ -5956,6 +5961,7 @@ export class StreamView {
             }
             // Standby: created but not polling — started in activate().
             if (this._gamepadManager && !this._standby) this._gamepadManager.start();
+            if (this._duo) this._duo.onInputReady();
             // Its picture may have come first: now it has a manager to plug into.
             if (this._firstFrameRendered) this._mountTouchPad();
 
@@ -15131,7 +15137,18 @@ export class StreamView {
         console.log('[MW-ULTRA] the player presents on the page (' + presentMode() + ')');
     }
 
+    /** Split layout for an unfolded Duo. Idempotent. */
+    _mountDuoLayout() {
+        if (this._duo || !this._rootEl || this._standby) return;
+        this._duo = new DuoController(this);
+        this._duo.mount();
+    }
+
     destroy() {
+        if (this._duo) {
+            this._duo.destroy();
+            this._duo = null;
+        }
         if (this._ultraPlayer) {
             this._ultraPlayer.destroy();
             this._ultraPlayer = null;
