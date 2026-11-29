@@ -179,14 +179,29 @@ function(mw_apply_patch dir patch)
     # patch's paths from our root, ignores them all as outside the folder, and
     # "--reverse --check" passes on nothing, so the patch is taken as applied and
     # the build fails much later, at a call the patch was there to add.
+    #
+    # No repository at all is a different tree, and it is how the Docker image is
+    # built. .dockerignore drops every .git (a submodule's is a file pointing at
+    # a git dir the context does not have; left in, apply fails). With none,
+    # `git apply` patches the files the way `patch` would, which is what the
+    # image needs. An empty folder is still "never checked out".
     execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${dir}" rev-parse --show-toplevel
                     RESULT_VARIABLE no_repo OUTPUT_VARIABLE top ERROR_QUIET
                     OUTPUT_STRIP_TRAILING_WHITESPACE)
-    file(REAL_PATH "${dir}" want)
     if(no_repo EQUAL 0)
+        file(REAL_PATH "${dir}" want)
         file(REAL_PATH "${top}" top)
+        if(NOT top STREQUAL want)
+            set(no_repo 1)
+        endif()
+    else()
+        # Sources and no repository: the Docker context. Apply onto the files.
+        file(GLOB mw_patch_entries "${dir}/*")
+        if(mw_patch_entries)
+            set(no_repo 0)
+        endif()
     endif()
-    if(NOT no_repo EQUAL 0 OR NOT top STREQUAL want)
+    if(NOT no_repo EQUAL 0)
         file(RELATIVE_PATH sub "${CMAKE_CURRENT_SOURCE_DIR}" "${dir}")
         message(FATAL_ERROR "${dir} is not a checked-out submodule, so ${patch} cannot be "
                             "applied to it. Check the submodules out, then configure again:\n"

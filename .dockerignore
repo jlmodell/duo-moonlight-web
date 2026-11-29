@@ -26,4 +26,7 @@ frontend/build
 # A submodule's .git is a file pointing into the repository's own .git, which is
 # not in the context: left in, `git -C <submodule> apply` fails on it, where
 # outside any repository it patches the files the way `patch` would.
+# mw_apply_patch (backend/CMakeLists.txt) treats "sources, but no repository"
+# as this build and applies the patches onto the files. Do not put .git back
+# in to satisfy `rev-parse`: the git dir it would name is not in the context.
 **/.git
