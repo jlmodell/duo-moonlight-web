@@ -1478,6 +1478,11 @@
         "mouseLeft": "左键",
         "mouseMiddle": "中键",
         "mouseRight": "右键",
-        "zoomReset": "重置缩放"
+        "zoomReset": "重置缩放",
+        "customize": "自定义手柄",
+        "editDone": "完成",
+        "editReset": "重置",
+        "editSnap": "吸附",
+        "editOpacity": "不透明度"
     }
 }

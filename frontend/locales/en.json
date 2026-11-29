@@ -1478,6 +1478,11 @@
         "mouseLeft": "Left",
         "mouseMiddle": "Middle",
         "mouseRight": "Right",
-        "zoomReset": "Reset zoom"
+        "zoomReset": "Reset zoom",
+        "customize": "Customize pad",
+        "editDone": "Done",
+        "editReset": "Reset",
+        "editSnap": "Snap",
+        "editOpacity": "Opacity"
     }
 }

@@ -40,6 +40,7 @@ const CODEC_LABEL = {
  *   storage: Storage|null,
  *   onTrack: (s: {gain: number, accel: boolean}) => void,
  *   onQuality: (patch: object) => void,
+ *   onCustomize?: () => void,
  * }} opts
  */
 export class DuoSheet {
@@ -73,6 +74,11 @@ export class DuoSheet {
         this._el.hidden = !this._open;
     }
 
+    close() {
+        this._open = false;
+        if (this._el) this._el.hidden = true;
+    }
+
     _render() {
         const el = this._el;
         if (!el) return;
@@ -91,6 +97,7 @@ export class DuoSheet {
         el.appendChild(this._bitrate(form));
         el.appendChild(this._fps(form.fps));
         el.appendChild(this._codec(form.codec));
+        el.appendChild(this._customize());
         el.appendChild(this._actions());
     }
 
@@ -222,6 +229,23 @@ export class DuoSheet {
             select.appendChild(opt);
         }
         row.appendChild(select);
+        return row;
+    }
+
+    _customize() {
+        const row = document.createElement('div');
+        row.className = 'duo-sheet-actions';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-secondary';
+        btn.textContent = t('duo.customize');
+        btn.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this.close();
+            if (this._opts.onCustomize) this._opts.onCustomize();
+        });
+        row.appendChild(btn);
         return row;
     }
 

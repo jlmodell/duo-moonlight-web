@@ -111,6 +111,7 @@ export class DuoPanel {
             onQuality: (patch) => {
                 if (this._sink.onQuality) this._sink.onQuality(patch);
             },
+            onCustomize: () => this._customizePad(),
         });
         this._sheet.mount();
         this._show(this._mode);
@@ -136,6 +137,20 @@ export class DuoPanel {
         this._mode = mode;
         this._show(mode);
         this._sink.onMode(mode);
+    }
+
+    _customizePad() {
+        const open = () => {
+            if (!this._padView) return;
+            this._padView.relayout();
+            this._padView.startEdit();
+        };
+        if (this._mode !== 'pad') {
+            this.setMode('pad');
+            requestAnimationFrame(open);
+            return;
+        }
+        open();
     }
 
     /** The pad's stage changed size. */
@@ -245,6 +260,7 @@ export class DuoPanel {
         });
         this._padView = new DuoPadView(host, this._padState, {
             onChanged: () => this._sink.onPad(this._padState),
+            storage: this._storage,
         });
         this._padView.mount();
         this._sink.onPad(this._padState);

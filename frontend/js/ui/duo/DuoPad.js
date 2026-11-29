@@ -11,8 +11,20 @@
  * which GamepadManager forwards like any other virtual pad.
  */
 
+import { t } from '../../i18n/i18n.js';
 import { PAD, buttonsAt, stickAt } from '../../stream/TouchPadState.js';
 import { layoutDuoPad, triggerLevel } from './duoLayout.js';
+import {
+    applyPadLayout,
+    capturePadLayout,
+    hitPadControl,
+    moveControls,
+    padLayoutBucket,
+    readPadStore,
+    resizeControls,
+    selectionBox,
+    writePadStore,
+} from './duoPadEdit.js';
 
 /**
  * Multitouch over a layoutDuoPad result. Each finger is independent, so a
@@ -131,18 +143,35 @@ export class DuoPadView {
     /**
      * @param {HTMLElement} parent
      * @param {import('../../stream/TouchPadState.js').TouchPadState} state
-     * @param {{onChanged?: () => void}} [opts]
+     * @param {{onChanged?: () => void, storage?: Storage|null}} [opts]
      */
     constructor(parent, state, opts = {}) {
         this._parent = parent;
         this._state = state;
         this._onChanged = opts.onChanged || null;
+        this._storage = opts.storage || null;
         this._layout = null;
         this._input = null;
         this._el = null;
+        this._toolbar = null;
         this._rings = {};
         this._fills = {};
+        this._size = null;
+        this._bucket = '';
+        this._editing = false;
+        this._selected = null;
+        this._snap = true;
+        this._opacity = 1;
+        this._gesture = null;
+        this._guides = [];
+        this._pointers = new Map();
+        this._hold = null;
+        this._suppress = false;
         this._onPointer = (e) => this._pointer(e);
+    }
+
+    get editing() {
+        return this._editing;
     }
 
     mount() {
@@ -157,9 +186,12 @@ export class DuoPadView {
     }
 
     destroy() {
+        this._clearHold();
         if (this._input) this._input.cancel();
+        if (this._toolbar) this._toolbar.remove();
         if (this._el) this._el.remove();
         this._el = null;
+        this._toolbar = null;
         this._input = null;
     }
 
@@ -169,11 +201,64 @@ export class DuoPadView {
         const width = rect.width || this._el.clientWidth;
         const height = rect.height || this._el.clientHeight;
         if (!(width > 0) || !(height > 0)) return;
-        const layout = layoutDuoPad({ width, height });
-        this._layout = layout;
-        if (!this._input) this._input = new DuoPadInput(this._state, layout);
-        else this._input.setLayout(layout);
-        this._draw(layout);
+        const base = layoutDuoPad({ width, height });
+        const store = readPadStore(this._storage);
+        this._bucket = padLayoutBucket(width, height);
+        if (!this._editing) {
+            this._snap = store.snap;
+            this._opacity = store.opacity;
+        }
+        const saved =
+            this._editing && this._layout && this._size
+                ? capturePadLayout(this._layout, this._size.width, this._size.height)
+                : store.layouts[this._bucket];
+        this._size = { width, height };
+        this._layout = applyPadLayout(base, saved, width, height);
+        if (!this._input) this._input = new DuoPadInput(this._state, this._layout);
+        else this._input.setLayout(this._layout);
+        this._applyOpacity();
+        this._draw(this._layout);
+    }
+
+    /** Gear menu, or a long press on empty pad. Nothing reaches the host. */
+    startEdit(fromHold) {
+        if (!this._layout || this._editing) return;
+        this._editing = true;
+        this._suppress = !!fromHold;
+        this._selected = null;
+        this._gesture = null;
+        if (this._input) this._input.cancel();
+        if (this._state) {
+            this._state.releaseAll();
+            if (this._onChanged) this._onChanged();
+        }
+        this._el.classList.add('is-editing');
+        this._showToolbar();
+        this._draw(this._layout);
+    }
+
+    stopEdit() {
+        if (!this._editing) return;
+        this._persist(true);
+        this._editing = false;
+        this._selected = null;
+        this._gesture = null;
+        this._suppress = false;
+        if (this._el) this._el.classList.remove('is-editing');
+        this._hideToolbar();
+        if (this._layout) this._draw(this._layout);
+    }
+
+    resetEdit() {
+        if (!this._size) return;
+        const store = readPadStore(this._storage);
+        delete store.layouts[this._bucket];
+        writePadStore(this._storage, store);
+        this._layout = layoutDuoPad(this._size);
+        this._selected = null;
+        this._gesture = null;
+        if (this._input) this._input.setLayout(this._layout);
+        if (this._layout) this._draw(this._layout);
     }
 
     _draw(layout) {
@@ -185,6 +270,33 @@ export class DuoPadView {
             else if (c.kind === 'dpad') this._drawDpad(c);
             else if (c.kind === 'trigger') this._drawTrigger(c);
             else this._drawButton(c);
+        }
+        if (this._editing) this._drawEditChrome();
+    }
+
+    _drawEditChrome() {
+        const ids = this._selected;
+        if (ids && ids.length && this._layout) {
+            const box = selectionBox(this._layout, ids);
+            const frame = document.createElement('div');
+            frame.className = 'duo-pad-select';
+            place(frame, box.cx - box.w / 2, box.cy - box.h / 2, box.w, box.h);
+            this._el.appendChild(frame);
+            const handle = document.createElement('div');
+            handle.className = 'duo-pad-handle';
+            handle.dataset.role = 'resize';
+            place(handle, box.cx + box.w / 2 - 9, box.cy + box.h / 2 - 9, 18, 18);
+            this._el.appendChild(handle);
+            for (const el of this._el.querySelectorAll('[data-control]')) {
+                if (ids.includes(el.dataset.control)) el.classList.add('is-selected');
+            }
+        }
+        for (const guide of this._guides || []) {
+            const line = document.createElement('div');
+            line.className = 'duo-pad-guide is-' + guide.axis;
+            if (guide.axis === 'x') place(line, guide.at, 0, 1, this._size.height);
+            else place(line, 0, guide.at, this._size.width, 1);
+            this._el.appendChild(line);
         }
     }
 
@@ -309,7 +421,7 @@ export class DuoPadView {
     }
 
     _pointer(e) {
-        if (!this._input) return;
+        if (!this._input || !this._layout) return;
         e.preventDefault();
         e.stopPropagation();
         const [x, y] = this._local(e);
@@ -319,15 +431,250 @@ export class DuoPadView {
             } catch (err) {
                 /* already captured */
             }
-            this._input.down(e.pointerId, x, y);
-        } else if (e.type === 'pointermove') {
+        }
+        if (this._editing) {
+            this._editPointer(e, x, y);
+            return;
+        }
+        if (e.type === 'pointerdown' && !hitPadControl(this._layout, x, y)) this._armHold(x, y);
+        else if (e.type === 'pointermove' && this._hold) {
+            if (Math.hypot(x - this._hold.x, y - this._hold.y) > 12) this._clearHold();
+        } else if (e.type !== 'pointermove') this._clearHold();
+        if (e.type === 'pointerdown') this._input.down(e.pointerId, x, y);
+        else if (e.type === 'pointermove') {
             if (!e.buttons && e.pointerType === 'mouse') return;
             this._input.move(e.pointerId, x, y);
-        } else {
-            this._input.up(e.pointerId);
-        }
+        } else this._input.up(e.pointerId);
         this._render();
         if (this._onChanged) this._onChanged();
+    }
+
+    _editPointer(e, x, y) {
+        if (e.type === 'pointerdown') {
+            this._pointers.set(e.pointerId, { x, y });
+            if (this._suppress) return;
+            if (this._pointers.size >= 2 && this._selected) {
+                this._beginPinch();
+                return;
+            }
+            if (this._hitHandle(x, y)) {
+                const box = selectionBox(this._layout, this._selected);
+                this._gesture = {
+                    type: 'resize',
+                    ids: this._selected.slice(),
+                    anchorX: box.cx - box.w / 2,
+                    anchorY: box.cy - box.h / 2,
+                };
+                return;
+            }
+            const hit = hitPadControl(this._layout, x, y);
+            if (!hit) {
+                this._selected = null;
+                this._gesture = null;
+                this._guides = [];
+                this._draw(this._layout);
+                return;
+            }
+            const box = selectionBox(this._layout, hit.ids);
+            this._selected = hit.ids;
+            this._gesture = {
+                type: 'drag',
+                ids: hit.ids.slice(),
+                grabDx: x - box.cx,
+                grabDy: y - box.cy,
+            };
+            this._guides = [];
+            this._draw(this._layout);
+            return;
+        }
+        if (e.type === 'pointermove') {
+            if (this._pointers.has(e.pointerId)) this._pointers.set(e.pointerId, { x, y });
+            if (this._suppress || !this._gesture || !this._size) return;
+            if (this._gesture.type === 'pinch') this._applyPinch();
+            else if (this._gesture.type === 'drag') {
+                const current = selectionBox(this._layout, this._gesture.ids);
+                const moved = moveControls(
+                    this._layout,
+                    this._gesture.ids,
+                    x - this._gesture.grabDx - current.cx,
+                    y - this._gesture.grabDy - current.cy,
+                    this._size.width,
+                    this._size.height,
+                    this._snap,
+                );
+                this._layout = moved.layout;
+                this._guides = moved.guides;
+                if (this._input) this._input.setLayout(this._layout);
+                this._draw(this._layout);
+            } else if (this._gesture.type === 'resize') {
+                const w = x - this._gesture.anchorX;
+                const h = y - this._gesture.anchorY;
+                const diameter = Math.max(w, h);
+                const resized = resizeControls(
+                    this._layout,
+                    this._gesture.ids,
+                    diameter,
+                    this._size.width,
+                    this._size.height,
+                    this._snap,
+                );
+                this._layout = resized.layout;
+                this._guides = [];
+                if (this._input) this._input.setLayout(this._layout);
+                this._draw(this._layout);
+            }
+            return;
+        }
+        this._pointers.delete(e.pointerId);
+        if (this._pointers.size < 2 && this._gesture && this._gesture.type === 'pinch') {
+            this._gesture = null;
+        }
+        if (this._pointers.size === 0) {
+            this._gesture = null;
+            this._suppress = false;
+            this._guides = [];
+            if (this._layout) this._draw(this._layout);
+        }
+    }
+
+    _hitHandle(x, y) {
+        if (!this._selected || !this._layout) return false;
+        const box = selectionBox(this._layout, this._selected);
+        return Math.hypot(x - (box.cx + box.w / 2), y - (box.cy + box.h / 2)) <= 18;
+    }
+
+    _beginPinch() {
+        const pts = Array.from(this._pointers.values());
+        if (pts.length < 2 || !this._selected) return;
+        const box = selectionBox(this._layout, this._selected);
+        this._gesture = {
+            type: 'pinch',
+            ids: this._selected.slice(),
+            startDist: Math.max(8, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)),
+            startDiam: Math.max(box.w, box.h),
+        };
+    }
+
+    _applyPinch() {
+        const pts = Array.from(this._pointers.values());
+        if (pts.length < 2 || !this._gesture || !this._size) return;
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        const diameter = this._gesture.startDiam * (dist / this._gesture.startDist);
+        const resized = resizeControls(
+            this._layout,
+            this._gesture.ids,
+            diameter,
+            this._size.width,
+            this._size.height,
+            this._snap,
+        );
+        this._layout = resized.layout;
+        if (this._input) this._input.setLayout(this._layout);
+        this._draw(this._layout);
+    }
+
+    _armHold(x, y) {
+        this._clearHold();
+        this._hold = {
+            x,
+            y,
+            timer: setTimeout(() => {
+                this._hold = null;
+                this.startEdit(true);
+            }, 480),
+        };
+    }
+
+    _clearHold() {
+        if (this._hold) clearTimeout(this._hold.timer);
+        this._hold = null;
+    }
+
+    _applyOpacity() {
+        if (this._el) this._el.style.setProperty('--touch-pad-opacity', String(this._opacity));
+    }
+
+    _persist(layoutToo) {
+        const store = readPadStore(this._storage);
+        store.snap = this._snap;
+        store.opacity = this._opacity;
+        if (layoutToo && this._layout && this._size) {
+            store.layouts[this._bucket] = capturePadLayout(
+                this._layout,
+                this._size.width,
+                this._size.height,
+            );
+        }
+        writePadStore(this._storage, store);
+    }
+
+    _showToolbar() {
+        this._hideToolbar();
+        const bar = document.createElement('div');
+        bar.className = 'duo-pad-toolbar';
+        bar.addEventListener('pointerdown', (e) => e.stopPropagation());
+        const snap = document.createElement('button');
+        snap.type = 'button';
+        snap.className = 'duo-pad-snap';
+        snap.textContent = t('duo.editSnap');
+        snap.setAttribute('aria-pressed', this._snap ? 'true' : 'false');
+        snap.classList.toggle('is-on', this._snap);
+        snap.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this._snap = !this._snap;
+            snap.classList.toggle('is-on', this._snap);
+            snap.setAttribute('aria-pressed', this._snap ? 'true' : 'false');
+            this._persist(false);
+        });
+        const opacity = document.createElement('label');
+        opacity.className = 'duo-pad-opacity';
+        opacity.textContent = t('duo.editOpacity');
+        const range = document.createElement('input');
+        range.type = 'range';
+        range.min = '0.35';
+        range.max = '1';
+        range.step = '0.05';
+        range.value = String(this._opacity);
+        range.addEventListener('input', () => {
+            this._opacity = Number(range.value);
+            this._applyOpacity();
+            this._persist(false);
+        });
+        opacity.appendChild(range);
+        const reset = document.createElement('button');
+        reset.type = 'button';
+        reset.className = 'duo-pad-reset';
+        reset.textContent = t('duo.editReset');
+        reset.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this.resetEdit();
+        });
+        const done = document.createElement('button');
+        done.type = 'button';
+        done.className = 'duo-pad-done';
+        done.textContent = t('duo.editDone');
+        done.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this.stopEdit();
+        });
+        bar.append(snap, opacity, reset, done);
+        this._toolbar = bar;
+        const panel = this._el && this._el.closest('.duo-panel');
+        const modes = panel && panel.querySelector('.duo-modes');
+        if (modes) modes.hidden = true;
+        if (panel) panel.insertBefore(bar, panel.querySelector('.duo-body'));
+        else if (this._el && this._el.parentElement) this._el.parentElement.appendChild(bar);
+    }
+
+    _hideToolbar() {
+        const panel = this._el && this._el.closest('.duo-panel');
+        const modes = panel && panel.querySelector('.duo-modes');
+        if (modes) modes.hidden = false;
+        if (this._toolbar) this._toolbar.remove();
+        this._toolbar = null;
     }
 }
 

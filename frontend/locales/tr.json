@@ -1478,6 +1478,11 @@
         "mouseLeft": "Sol",
         "mouseMiddle": "Orta",
         "mouseRight": "Sağ",
-        "zoomReset": "Yakınlaştırmayı sıfırla"
+        "zoomReset": "Yakınlaştırmayı sıfırla",
+        "customize": "Kumandayı düzenle",
+        "editDone": "Bitti",
+        "editReset": "Sıfırla",
+        "editSnap": "Yaslama",
+        "editOpacity": "Saydamlık"
     }
 }
