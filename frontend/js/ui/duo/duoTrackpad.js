@@ -209,3 +209,22 @@ export function createAbsoluteSession(opts = {}) {
         },
     };
 }
+
+/**
+ * Scale a relative move. `gain` is the Duo trackpad multiplier (1 is the old
+ * CSS-pixel speed). Acceleration lifts a flick and leaves a slow drag near
+ * the base gain. Absolute touch positions are not passed through here.
+ * @param {number} dx
+ * @param {number} dy
+ * @param {number} gain
+ * @param {boolean} accelerate
+ */
+export function scalePointerDelta(dx, dy, gain, accelerate) {
+    const g = Number.isFinite(gain) && gain > 0 ? gain : 1;
+    let m = g;
+    if (accelerate) {
+        const speed = Math.hypot(dx, dy);
+        m *= 1 + Math.min(1.5, speed / 16);
+    }
+    return { dx: dx * m, dy: dy * m };
+}

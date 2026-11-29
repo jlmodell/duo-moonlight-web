@@ -14,8 +14,8 @@
  * You should have received a copy of the GNU General Public License along with
  * this program. If not, see <https://www.gnu.org/licenses/>.
  *
- * Duo layout (fork): a portrait split for the iPhone Duo. The picture stays in
- * the top half; the bottom half is a keyboard, a trackpad or an Xbox pad.
+ * Duo layout (fork): a portrait split for the iPhone Duo. The picture fills the
+ * top pane; the bottom pane is a keyboard, a trackpad or an Xbox pad.
  */
 
 import { PAD } from '../../stream/TouchPadState.js';
@@ -42,6 +42,12 @@ export const DUO_ASPECT_MAX = 1.6;
 
 /** Fallback height of the stream header when it is not on screen yet, CSS px. */
 export const DUO_HEADER_CONTENT_PX = 36;
+
+/**
+ * How far the fold sits below the exact half, CSS px. The mode switch lives
+ * in the bottom pane, so the picture keeps this much extra height.
+ */
+export const DUO_SPLIT_NUDGE = 44;
 
 const FORCES = ['auto', 'on', 'off'];
 
@@ -140,9 +146,10 @@ export function estimateHeaderCss(safeTop) {
 }
 
 /**
- * Top video pane and bottom panel, in CSS pixels. The video is the top half
- * under the header (letterboxed by the canvas). The panel is the bottom half
- * and never covers the video.
+ * Top video pane and bottom panel, in CSS pixels. The header floats in the
+ * status-bar band and does not take a row, so the picture is the whole top
+ * pane under the top safe area. The bottom pane starts `DUO_SPLIT_NUDGE`
+ * below the half and never covers the video.
  * @param {{width: number, height: number,
  *   safe?: {top?: number, right?: number, bottom?: number, left?: number},
  *   header?: number}} box
@@ -151,10 +158,14 @@ export function duoPanes({ width, height, safe = {}, header = 0 }) {
     const left = Math.max(0, safe.left || 0);
     const right = Math.max(0, safe.right || 0);
     const bottom = Math.max(0, safe.bottom || 0);
+    const top = Math.max(0, safe.top || 0);
     const innerW = Math.max(0, width - left - right);
-    const half = height / 2;
-    const videoH = Math.max(0, half - Math.max(0, header || 0));
-    const panelH = Math.max(0, half - bottom);
+    // Kept so a caller can still pass the live bar. It overlays; it does not
+    // shrink the picture.
+    void header;
+    const panelH = Math.max(0, height / 2 - DUO_SPLIT_NUDGE - bottom);
+    const topH = Math.max(0, height - panelH - bottom);
+    const videoH = Math.max(0, topH - top);
     return {
         video: { width: innerW, height: videoH },
         panel: { width: innerW, height: panelH },
@@ -205,8 +216,8 @@ export function readSafeInsets(win) {
 
 /**
  * The top pane in device pixels when the split is on, otherwise null.
- * Reads the live header once the stream overlay exists, so a notch that
- * grew the bar is part of the request.
+ * Uses the live picture box once the overlay exists, so Auto matches the
+ * pixels under the status bar rather than a header row.
  * @param {Window} [win]
  * @param {Storage|null} [storage]
  * @returns {{width: number, height: number}|null}
@@ -218,18 +229,34 @@ export function measureDuoPane(win, storage) {
     if (!duoSplitActive({ width: w.innerWidth, height: w.innerHeight, force: readDuoForce(store) }))
         return null;
     const safe = readSafeInsets(w);
-    const live = w.document && w.document.querySelector('.stream-overlay.is-duo .stream-header');
-    const header = live && live.offsetHeight > 0 ? live.offsetHeight : estimateHeaderCss(safe.top);
-    const panes = duoPanes({
-        width: w.innerWidth,
-        height: w.innerHeight,
-        safe: { left: safe.left, right: safe.right, bottom: safe.bottom, top: 0 },
-        header,
-    });
+    const live = livePictureCss(w);
+    const panes = live
+        ? { video: live }
+        : duoPanes({
+              width: w.innerWidth,
+              height: w.innerHeight,
+              safe,
+          });
     const dpr = w.devicePixelRatio > 0 ? w.devicePixelRatio : 1;
     const px = duoPaneDeviceSize(panes.video.width, panes.video.height, dpr);
     if (!(px.width >= 2) || !(px.height >= 2)) return null;
     return px;
+}
+
+/** Content box of the picture, or null before the split is on screen. */
+function livePictureCss(win) {
+    const canvas =
+        win.document && win.document.querySelector('.stream-overlay.is-duo .stream-canvas-area');
+    if (!canvas || !(canvas.clientWidth > 0) || !(canvas.clientHeight > 0)) return null;
+    const style = win.getComputedStyle(canvas);
+    const pad = (name) => {
+        const n = parseFloat(style[name]);
+        return n > 0 ? n : 0;
+    };
+    return {
+        width: Math.max(0, canvas.clientWidth - pad('paddingLeft') - pad('paddingRight')),
+        height: Math.max(0, canvas.clientHeight - pad('paddingTop') - pad('paddingBottom')),
+    };
 }
 
 function safeStorage(win) {
@@ -283,6 +310,8 @@ const REQUIRED = [
     'rt',
     'lb',
     'rb',
+    'l3',
+    'r3',
     'view',
     'menu',
     'guide',
@@ -300,94 +329,120 @@ export function duoPadIds() {
     return REQUIRED.slice();
 }
 
-function clampControl(c, w, h) {
-    c.w = Math.max(8, Math.min(c.w, w));
-    c.h = Math.max(8, Math.min(c.h, h));
-    c.x = Math.max(0, Math.min(c.x, w - c.w));
-    c.y = Math.max(0, Math.min(c.y, h - c.h));
-    if (c.cx !== undefined) c.cx = c.x + c.w / 2;
-    if (c.cy !== undefined) c.cy = c.y + c.h / 2;
-}
-
 /**
- * Xbox pad fitted to the bottom half (a wide, short stage). Sticks sit in
- * the lower area, the d-pad and face buttons between them, shoulders and
- * View / Guide / Menu along the top. LT and RT are analog triggers.
+ * Emulator-style pad for the bottom pane. L2/L1/L3 stack on the far left and
+ * R2/R1/R3 on the far right, where a thumb holding the phone can reach them.
+ * The middle keeps the reference: left stick, View, Guide, Menu and the ABXY
+ * diamond above; d-pad and right stick below. L2 and R2 stay analog triggers.
+ * Each stick's `radius` is the travel radius `stickFromFinger` uses, and the
+ * ring is drawn at that radius so a full throw lands on the ring edge.
  * @param {{width: number, height: number}} box
  */
 export function layoutDuoPad({ width, height }) {
     const w = Math.max(1, width);
     const h = Math.max(1, height);
-    const edge = 4;
+    const gap = 5;
+    const edge = 3;
     const controls = [];
-    const shoulder = Math.min(Math.max(36, h * 0.3), h * 0.42);
-    const d = Math.min(40, Math.max(26, shoulder - 8), w / 11);
-    const sy = edge + d / 2;
-    const round = (id, cx, cy, button) => {
+    // Wide enough to hit while holding the phone, narrow enough that the
+    // middle row still has a stick, three centre buttons and a face diamond.
+    const colW = Math.min(56, Math.max(46, w * 0.132));
+    const pillH = Math.max(8, (h - edge * 2 - gap * 2) / 3);
+    const yAt = (i) => edge + i * (pillH + gap);
+    const pill = (id, x, i, kind, button) => {
         controls.push({
             id,
-            kind: 'button',
-            x: cx - d / 2,
-            y: cy - d / 2,
-            w: d,
-            h: d,
-            cx,
-            cy,
-            r: d * 0.56,
-            buttons: [button],
-        });
-    };
-    const tw = d * 1.15;
-    const th = Math.max(d, shoulder - 4);
-    const trigger = (id, x, button) => {
-        controls.push({
-            id,
-            kind: 'trigger',
+            kind,
             button,
-            x,
-            y: 2,
-            w: tw,
-            h: th,
-            buttons: [button],
-        });
-    };
-    trigger('lt', edge, PAD.LT);
-    round('lb', edge + tw + 6 + d / 2, sy, PAD.LB);
-    trigger('rt', w - edge - tw, PAD.RT);
-    round('rb', w - edge - tw - 6 - d / 2, sy, PAD.RB);
-
-    const pillW = Math.max(36, d * 1.2);
-    const pillH = Math.max(22, d * 0.62);
-    const midY = 2 + th / 2;
-    const pills = [
-        ['view', PAD.VIEW],
-        ['guide', PAD.GUIDE],
-        ['menu', PAD.MENU],
-    ];
-    const gap = 4;
-    let px = (w - (pills.length * pillW + (pills.length - 1) * gap)) / 2;
-    for (const [id, button] of pills) {
-        controls.push({
-            id,
-            kind: 'button',
             pill: true,
-            x: px,
-            y: midY - pillH / 2,
-            w: pillW,
+            edge: true,
+            x,
+            y: yAt(i),
+            w: colW,
             h: pillH,
             buttons: [button],
         });
-        px += pillW + gap;
-    }
+    };
+    pill('lt', edge, 0, 'trigger', PAD.LT);
+    pill('lb', edge, 1, 'button', PAD.LB);
+    pill('l3', edge, 2, 'button', PAD.L3);
+    const rightX = w - edge - colW;
+    pill('rt', rightX, 0, 'trigger', PAD.RT);
+    pill('rb', rightX, 1, 'button', PAD.RB);
+    pill('r3', rightX, 2, 'button', PAD.R3);
 
-    const bodyTop = th + 8;
-    const bodyH = Math.max(8, h - bodyTop - 2);
-    // Small enough that the ring clears the d-pad on a 393-wide panel.
-    const radius = Math.max(16, Math.min(bodyH * 0.36, w * 0.09, 44));
-    const stickY = bodyTop + bodyH * 0.58;
-    const dpadSize = Math.max(48, Math.min(bodyH * 0.9, d * 2.4));
-    const dpadCx = w * 0.4;
-    const dpadCy = bodyTop + bodyH * 0.5;
+    const innerL = edge + colW + gap;
+    const innerR = rightX - gap;
+    const innerW = Math.max(80, innerR - innerL);
+    // Upper row, left to right: stick, View, Guide, Menu, ABXY. The shares
+    // are of the width after the four gaps, so none of them can eat the rest.
+    const gaps = gap * 4;
+    const usable = Math.max(40, innerW - gaps);
+    const radius = Math.max(16, usable * 0.155);
+    const smallR = Math.max(11, usable * 0.05);
+    const guideR = Math.max(14, smallR * 1.22);
+    let faceR = Math.max(15, usable * 0.074);
+    let pitch = faceR * 1.62;
+    const rowW = radius * 2 + smallR * 4 + guideR * 2 + pitch * 2 + faceR * 2 + gaps;
+    const fit = rowW > innerW ? innerW / rowW : 1;
+    const stickR = radius * fit;
+    const viewR = smallR * fit;
+    const gR = guideR * fit;
+    faceR *= fit;
+    pitch *= fit;
+
+    const faceCy = edge + pitch + faceR;
+    const upperY = Math.max(edge + stickR, faceCy);
+    let x = innerL;
+    const leftRestX = x + stickR;
+    x += stickR * 2 + gap;
+    const viewCx = x + viewR;
+    x += viewR * 2 + gap;
+    const guideCx = x + gR;
+    x += gR * 2 + gap;
+    const menuCx = x + viewR;
+    x += viewR * 2 + gap;
+    const faceCx = x + pitch + faceR;
+
+    // Lower row: d-pad under the left stick, right stick beside it. Both stay
+    // clear of the face diamond, which hangs down from the upper row.
+    const faceBottom = faceCy + pitch + faceR;
+    const lowerTop = faceBottom + gap;
+    const lowerRoom = Math.max(24, h - edge - lowerTop);
+    const dpadSize = Math.min(lowerRoom, stickR * 2.35, innerW * 0.34);
+    const dpadCx = innerL + dpadSize / 2;
+    const dpadCy = h - edge - dpadSize / 2;
+    let rightR = Math.min(stickR, (h - edge - dpadCy) * 0.5 + stickR, lowerRoom / 2);
+    rightR = Math.max(16 * fit, rightR);
+    let rightRestX = dpadCx + dpadSize / 2 + gap + rightR;
+    if (rightRestX + rightR > innerR) {
+        rightR = Math.max(14, (innerR - (dpadCx + dpadSize / 2 + gap)) / 2);
+        rightRestX = dpadCx + dpadSize / 2 + gap + rightR;
+    }
+    const rightRestY = dpadCy;
+
+    const circle = (id, cx, cy, r, button, extra = {}) => {
+        controls.push({
+            id,
+            kind: 'button',
+            x: cx - r,
+            y: cy - r,
+            w: r * 2,
+            h: r * 2,
+            cx,
+            cy,
+            r,
+            buttons: [button],
+            ...extra,
+        });
+    };
+    circle('view', viewCx, upperY, viewR, PAD.VIEW);
+    circle('guide', guideCx, upperY, gR, PAD.GUIDE, { guide: true });
+    circle('menu', menuCx, upperY, viewR, PAD.MENU);
+    circle('y', faceCx, faceCy - pitch, faceR, PAD.Y);
+    circle('a', faceCx, faceCy + pitch, faceR, PAD.A);
+    circle('x', faceCx - pitch, faceCy, faceR, PAD.X);
+    circle('b', faceCx + pitch, faceCy, faceR, PAD.B);
     controls.push({
         id: 'dpad',
         kind: 'dpad',
@@ -397,40 +452,23 @@ export function layoutDuoPad({ width, height }) {
         h: dpadSize,
         cx: dpadCx,
         cy: dpadCy,
-        reach: dpadSize / 2,
+        reach: dpadSize * 0.5,
     });
-    const pitch = d * 0.78;
-    const faceCx = w - edge - d * 1.35;
-    const faceCy = bodyTop + bodyH * 0.48;
-    round('y', faceCx, faceCy - pitch, PAD.Y);
-    round('a', faceCx, faceCy + pitch, PAD.A);
-    round('x', faceCx - pitch, faceCy, PAD.X);
-    round('b', faceCx + pitch, faceCy, PAD.B);
-
-    controls.push({
-        id: 'stick-left',
-        kind: 'stick',
-        side: 'left',
-        x: 0,
-        y: bodyTop,
-        w: w * 0.28,
-        h: h - bodyTop,
-        radius,
-        restX: edge + radius,
-        restY: stickY,
-    });
-    controls.push({
-        id: 'stick-right',
-        kind: 'stick',
-        side: 'right',
-        x: w * 0.48,
-        y: bodyTop,
-        w: w * 0.26,
-        h: h - bodyTop,
-        radius,
-        restX: w * 0.63,
-        restY: stickY,
-    });
-    for (const c of controls) clampControl(c, w, h);
-    return { d, radius, controls };
+    const stick = (id, side, restX, restY, rad) => {
+        controls.push({
+            id,
+            kind: 'stick',
+            side,
+            x: restX - rad,
+            y: restY - rad,
+            w: rad * 2,
+            h: rad * 2,
+            radius: rad,
+            restX,
+            restY,
+        });
+    };
+    stick('stick-left', 'left', leftRestX, upperY, stickR);
+    stick('stick-right', 'right', rightRestX, rightRestY, rightR);
+    return { d: faceR * 2, radius: stickR, controls };
 }

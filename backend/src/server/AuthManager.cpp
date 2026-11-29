@@ -634,6 +634,53 @@ AuthManager::ValidateResult AuthManager::validatePin(const QString& ip, const QS
     return recordAttempt(bucket, matched, ip, QStringLiteral("PIN"));
 }
 
+AuthManager::ValidateResult AuthManager::validateAccess(const QString& ip, const QString& secret,
+                                                        bool* matchedPassword)
+{
+    if (matchedPassword) *matchedPassword = false;
+    cleanupExpired();
+
+    const QString bucket = rateLimitKey(ip);
+    if (const int locked = bucketLockout(bucket); locked > 0) {
+        Logger::info(QString("[Auth] Rate limited for %1: %2s remaining").arg(ip).arg(locked));
+        return {RateLimited, 0, locked};
+    }
+
+    // The digest check is the slow one, and it runs whenever a password is set
+    // so a guess cannot skip it by looking like a PIN. A match does not consume
+    // the one-time PIN: that PIN is still there for a second browser.
+    if (accessPasswordSet() && passwordMatches(m_settings->accessPasswordDigest(), secret)) {
+        if (matchedPassword) *matchedPassword = true;
+        return recordAttempt(bucket, true, ip, QStringLiteral("access password"));
+    }
+
+    const bool pinOk = hasValidPin() && constantTimeEquals(secret, m_currentPin);
+    return recordAttempt(bucket, pinOk, ip, QStringLiteral("PIN"));
+}
+
+bool AuthManager::accessPasswordSet() const
+{
+    return m_settings && !m_settings->accessPasswordDigest().isEmpty();
+}
+
+bool AuthManager::setAccessPassword(const QString& password)
+{
+    if (!m_settings) return false;
+    if (password.size() < MIN_ADMIN_PASSWORD_LEN) return false;
+    m_settings->setAccessPasswordDigest(encodePassword(password));
+    // Existing sessions stay. This password is how the next launch signs in,
+    // not a revocation of browsers that already did.
+    Logger::info("[Auth] Access password set");
+    return true;
+}
+
+void AuthManager::clearAccessPassword()
+{
+    if (!m_settings) return;
+    m_settings->setAccessPasswordDigest(QString());
+    Logger::info("[Auth] Access password removed");
+}
+
 AuthManager::ValidateResult AuthManager::beginPinProof(const QString& ip)
 {
     cleanupExpired();

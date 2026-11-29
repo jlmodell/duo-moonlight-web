@@ -84,6 +84,7 @@ bool allowed(const Asked& asked)
     static const Route kElsewhere[] = {
         {"GET", "/api/server/remote-link"},
         {"POST", "/api/admin/password"},
+        {"POST", "/api/admin/access-password"},
         {"POST", "/api/internet/enable"},
         // Not a credential: it talks to the router, which no script should
         // find itself doing by asking for a status.

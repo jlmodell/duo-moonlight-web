@@ -103,10 +103,6 @@ export class DuoController {
         this._paintButton(force);
         if (this._active) this._ensurePanel();
         else this._removePanel();
-        const header = root.querySelector('.stream-header');
-        if (header && this._active) {
-            root.style.setProperty('--duo-header-h', header.offsetHeight + 'px');
-        }
         const pane = measureDuoPane(window, storage());
         const key = pane ? pane.width + 'x' + pane.height : '';
         const changed = this._ready && (was !== this._active || (key && key !== this._paneKey));
@@ -180,6 +176,11 @@ export class DuoController {
                 if (mode !== 'pad') this._detachPad();
             },
             onPad: (state) => this._onPad(state),
+            onQuality: (patch) => {
+                if (typeof this.view.onDuoQualityChange === 'function')
+                    this.view.onDuoQualityChange(patch);
+            },
+            storage: storage(),
         });
         this._panel.mount();
         this._panel.bindPicture(this.view.inputEl || this.view.canvasArea);

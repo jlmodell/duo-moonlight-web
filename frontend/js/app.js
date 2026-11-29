@@ -4562,6 +4562,7 @@ export const MoonlightApp = {
         sv.onHostDisplayFormat = (msg) => this._onHostDisplayFormat(msg);
         sv.onClientScreenChanged = (device) => this._onClientScreenChanged(device);
         sv.onDuoLayoutChanged = () => this._onClientScreenChanged(devicePixelSize());
+        sv.onDuoQualityChange = (patch) => this._applyDuoQuality(patch);
         // onLive: the first picture on screen — the rung it came by works.
         sv.onLive = () => this._noteRungCarried();
         sv.autoCeilingIdle = () => !!(this._standbyView || this._relaunching);
@@ -5537,6 +5538,31 @@ export const MoonlightApp = {
      * @param {{hostChange?: boolean}} [opts] hostChange: the native host's
      *   display moved — the one reason a share does not pin the stream
      */
+    /**
+     * The Duo gear writes the same streaming-settings keys the settings page
+     * does. Persist them for the next launch, and relaunch now when a stream
+     * is already up so the host picks up resolution, bitrate, frame rate or codec.
+     * @param {object} patch
+     */
+    _applyDuoQuality(patch) {
+        if (!patch || typeof patch !== 'object') return;
+        let cur = {};
+        try {
+            cur = JSON.parse(localStorage.getItem('mw-streaming-settings') || '{}') || {};
+        } catch (e) {
+            cur = {};
+        }
+        try {
+            localStorage.setItem('mw-streaming-settings', JSON.stringify({ ...cur, ...patch }));
+        } catch (err) {
+            /* private mode: the live settings object below still updates */
+        }
+        if (this._lastStreamingSettings) Object.assign(this._lastStreamingSettings, patch);
+        const streaming =
+            this._nav && this._nav.overlay === 'streaming' && this._lastStreamingSettings;
+        if (streaming) this._qualityRelaunch(this._transportIndex || 0);
+    },
+
     _qualityRelaunch(relaunchIndex, opts = {}) {
         // Belt and braces: the entry points already bail out, but nothing else
         // should be able to relaunch a shared stream by accident.

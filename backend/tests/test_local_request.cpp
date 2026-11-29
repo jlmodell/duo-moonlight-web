@@ -57,6 +57,8 @@ void run_local_request_tests()
         // their own verbs, with their own rules, and not this way.
         CHECK(!allowed(Asked{QStringLiteral("GET"), QStringLiteral("/api/server/remote-link")}));
         CHECK(!allowed(Asked{QStringLiteral("POST"), QStringLiteral("/api/admin/password")}));
+        CHECK(
+            !allowed(Asked{QStringLiteral("POST"), QStringLiteral("/api/admin/access-password")}));
         CHECK(!allowed(Asked{QStringLiteral("POST"), QStringLiteral("/api/internet/enable")}));
         // The probe of the router: no credential, and nothing a script should
         // set off by asking for a status.
@@ -72,6 +74,8 @@ void run_local_request_tests()
                                               QStringLiteral("/api/server/remote-link")));
         CHECK(RequestGuard::localChannelRoute(QStringLiteral("POST"),
                                               QStringLiteral("/api/admin/password")));
+        CHECK(RequestGuard::localChannelRoute(QStringLiteral("POST"),
+                                              QStringLiteral("/api/admin/access-password")));
         CHECK(RequestGuard::localChannelRoute(QStringLiteral("POST"),
                                               QStringLiteral("/api/internet/enable")));
         // Nothing outside the channel's list: other routes, another method on a

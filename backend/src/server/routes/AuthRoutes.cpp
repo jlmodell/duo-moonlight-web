@@ -113,13 +113,18 @@ void registerAuthRoutes(HttpServer& server, AuthManager& authManager, GeoIpServi
             }
         }
 
-        // ── PIN validation (default path) ──────────────────────────────
-        if (pin.isEmpty()) return HttpResponse::error(400, "Missing 'pin' field");
+        // ── PIN or reusable access password ───────────────────────────
+        // The field is still `pin` so an existing client keeps working. A
+        // `password` alias is accepted for the form a password manager fills.
+        QString secret = pin;
+        if (secret.isEmpty()) secret = body["password"].toString();
+        if (secret.isEmpty()) return HttpResponse::error(400, "Missing 'pin' field");
 
         // Counted against the socket peer, or the visitor a local reverse proxy
-        // names (AuthManager::attemptAddress).
-        auto result = authManager.validatePin(
-            AuthManager::attemptAddress(req.clientAddress, req.headers), pin);
+        // names (AuthManager::attemptAddress). One bucket for PIN and password.
+        bool matchedPassword = false;
+        auto result = authManager.validateAccess(
+            AuthManager::attemptAddress(req.clientAddress, req.headers), secret, &matchedPassword);
 
         QJsonObject obj;
         switch (result.result) {
@@ -133,11 +138,13 @@ void registerAuthRoutes(HttpServer& server, AuthManager& authManager, GeoIpServi
                 authManager.setSessionGeo(token, city, country);
             });
 
-            // Auto-regenerate PIN — immediately invalidate the just-used PIN
-            authManager.autoRegeneratePin();
+            // A one-time PIN is spent. The reusable password is not, and it
+            // does not rotate the PIN out from under a second browser.
+            if (!matchedPassword) authManager.autoRegeneratePin();
 
             obj["status"] = "ok";
-            obj["pin_regenerated"] = true;
+            obj["pin_regenerated"] = !matchedPassword;
+            obj["auth_method"] = matchedPassword ? "password" : "pin";
             obj["remembered"] = remember;
             bindKeyFromLoginBody(authManager, token, body, obj, settings);
             HttpResponse resp = HttpResponse::json(obj);
@@ -455,6 +462,30 @@ void registerAuthRoutes(HttpServer& server, AuthManager& authManager, GeoIpServi
         obj["remote_admin_enabled"] = authManager.remoteAdminEnabled();
         obj["remote_admin_internet"] = authManager.remoteAdminInternet();
         obj["admin_password_set"] = authManager.adminPasswordSet();
+        return HttpResponse::json(obj);
+    });
+
+    // POST /api/admin/access-password — set or clear the reusable page password.
+    // Localhost only, same door as the admin password. The body is {password}
+    // or {"clear": true}. The digest is what gets stored.
+    server.router()->post("/api/admin/access-password", [&authManager](const HttpRequest& req) {
+        if (!req.isLocal) return HttpResponse::error(403, "Only available from localhost");
+
+        const QJsonObject body = QJsonDocument::fromJson(req.body).object();
+        const QString password = body["password"].toString();
+        if (body["clear"].toBool(false) && password.isEmpty())
+            authManager.clearAccessPassword();
+        else if (!authManager.setAccessPassword(password)) {
+            QJsonObject obj;
+            obj["status"] = "error";
+            obj["error"] = "too_short";
+            obj["min_length"] = AuthManager::MIN_ADMIN_PASSWORD_LEN;
+            return HttpResponse::json(obj, 400);
+        }
+
+        QJsonObject obj;
+        obj["status"] = "ok";
+        obj["access_password_set"] = authManager.accessPasswordSet();
         return HttpResponse::json(obj);
     });
 

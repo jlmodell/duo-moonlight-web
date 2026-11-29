@@ -7,25 +7,49 @@
 
 .stream-overlay.is-duo {
     display: grid;
-    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    /* The bottom pane starts a nudge below the half, so the mode switch sits
+       inside the panel and the picture keeps the extra height. */
+    grid-template-rows: minmax(0, 1fr) minmax(168px, calc(50% - var(--duo-split-nudge, 44px)));
     grid-template-columns: minmax(0, 1fr);
     padding-left: env(safe-area-inset-left);
     padding-right: env(safe-area-inset-right);
     box-sizing: border-box;
+    --duo-split-nudge: 44px;
 }
 
-/* Header and picture share the top half. The header keeps its own top
-   safe-area padding; the picture starts under it, letterboxed. */
+/* The stream buttons float in the top-left of the status-bar band. They do
+   not form a row, and they stop short of the clock, the Dynamic Island and
+   the right-hand status icons. The picture itself starts under the inset. */
 .stream-overlay.is-duo .stream-header {
     display: flex !important;
-    position: relative !important;
-    grid-row: 1;
-    grid-column: 1;
-    align-self: start;
-    z-index: 6;
-    top: auto !important;
-    left: auto !important;
+    position: absolute !important;
+    top: 0;
+    left: 0;
     right: auto !important;
+    z-index: 8;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 4px;
+    width: max-content;
+    max-width: calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 6.75rem);
+    height: max(env(safe-area-inset-top), 36px);
+    padding: 0 4px 0 max(6px, env(safe-area-inset-left));
+    background: transparent;
+    border: none;
+    pointer-events: none;
+    box-sizing: border-box;
+}
+
+.stream-overlay.is-duo .stream-header .btn,
+.stream-overlay.is-duo .stream-header button,
+.stream-overlay.is-duo .stream-header a {
+    pointer-events: auto;
+}
+
+.stream-overlay.is-duo .stream-header .btn {
+    padding: 4px 8px;
+    font-size: 11px;
+    line-height: 1.1;
 }
 
 .stream-overlay.is-duo .stream-canvas-area {
@@ -33,7 +57,7 @@
     grid-column: 1;
     min-height: 0;
     min-width: 0;
-    padding-top: var(--duo-header-h, 48px);
+    padding-top: env(safe-area-inset-top);
     box-sizing: border-box;
 }
 
@@ -70,6 +94,7 @@
     display: flex;
     gap: 6px;
     flex: 0 0 auto;
+    align-items: stretch;
     padding: 6px 8px 4px;
 }
 
@@ -222,6 +247,147 @@
     position: relative;
     z-index: 1;
     padding-bottom: 4px;
+}
+
+.duo-mode-gear {
+    flex: 0 0 auto;
+    width: 36px;
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: var(--surface-3, #161e28);
+    color: var(--text-1, #eafdff);
+    border-radius: 6px;
+    font: 700 16px/1 inherit;
+    cursor: pointer;
+}
+
+.duo-sheet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 9;
+    max-height: calc(100% - 12px);
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 12px max(12px, env(safe-area-inset-bottom));
+    border-radius: 16px 16px 0 0;
+    background: #0c1218;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: var(--text-1, #eafdff);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+
+.duo-sheet[hidden] {
+    display: none;
+}
+
+.duo-sheet-title {
+    font: 700 14px/1.2 inherit;
+}
+
+.duo-sheet-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
+}
+
+.duo-sheet-row label {
+    color: var(--text-2, #8ea7b4);
+}
+
+.duo-sheet-row input[type='range'],
+.duo-sheet-row select,
+.duo-sheet-row input[type='number'] {
+    width: 100%;
+}
+
+.duo-sheet-inline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.duo-sheet-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.duo-sheet-actions .btn {
+    flex: 1;
+}
+
+.duo-panel.is-pad {
+    background: #000;
+    border-top-color: transparent;
+}
+
+.duo-pad-layer {
+    background: #000;
+}
+
+.duo-pad-layer .touch-pad-btn,
+.duo-pad-layer .touch-pad-dpad-arm {
+    background: rgba(255, 255, 255, 0.28);
+    border: none;
+    color: #fff;
+    font-weight: 700;
+    text-shadow: none;
+    border-radius: 14px;
+}
+
+.duo-pad-layer .touch-pad-btn.is-round {
+    border-radius: 50%;
+}
+
+.duo-pad-layer .touch-pad-btn.is-guide {
+    background: rgba(255, 255, 255, 0.92);
+    color: #111;
+}
+
+.duo-pad-layer .touch-pad-btn svg {
+    width: 58%;
+    height: 58%;
+    display: block;
+}
+
+.duo-pad-layer .touch-pad-dpad-arm {
+    border-radius: 6px;
+}
+
+/* The ring is the travel circle: diameter = 2 × the radius stickFromFinger
+   clamps to, border-box so the outer edge is that radius. */
+.duo-pad-layer .touch-pad-ring {
+    background: transparent;
+    border: 3px solid rgba(220, 220, 220, 0.95);
+    box-shadow: none;
+}
+
+.duo-pad-layer .touch-pad-knob {
+    width: 42%;
+    height: 42%;
+    background: rgba(168, 168, 168, 0.96);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.duo-pad-layer .touch-pad-ring.is-right .touch-pad-knob {
+    background: #7ec8e3;
+}
+
+.duo-pad-layer .touch-pad-ring.is-held {
+    border-color: rgba(255, 255, 255, 0.98);
+}
+
+.duo-trigger {
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.28);
+}
+
+.duo-trigger-fill {
+    background: rgba(255, 255, 255, 0.45);
 }
 
 .stream-duo-btn {

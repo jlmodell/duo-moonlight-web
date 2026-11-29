@@ -66,6 +66,7 @@ void run_server_restart_tests()
                                      "status",
                                      "new-pin",
                                      "set-admin-password",
+                                     "set-access-password",
                                      "clear-admin-password",
                                      "enable-internet",
                                      "yes",

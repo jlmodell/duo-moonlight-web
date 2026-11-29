@@ -535,6 +535,7 @@ const LocalRoute kRoutes[] = {
     {"POST", "/api/settings/streaming"},
     {"POST", "/api/admin/pin/generate"},
     {"POST", "/api/admin/password"},
+    {"POST", "/api/admin/access-password"},
     {"POST", "/api/system/restart"},
     {"POST", "/api/system/quit"},
     // The tray's Disconnect (issue #42): the icon of a server that runs as

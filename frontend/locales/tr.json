@@ -412,6 +412,9 @@
         "namePlaceholder": "ör. BrunoXT Chrome",
         "pinLabel": "PIN kodu",
         "pinPlaceholder": "--- ---",
+        "passwordSubtitle": "Erişim parolasını girin. Bu tarayıcı oturum açık kalır. Tek kullanımlık PIN bu alana da yazılabilir.",
+        "passwordLabel": "Parola",
+        "passwordPlaceholder": "Erişim parolası",
         "unlock": "Kilidi aç",
         "attemptsRemaining": "Kilitlenmeden önce {{count}} deneme hakkı kaldı",
         "lockout": "{{seconds}} saniye sonra yeniden deneyin",
@@ -1457,6 +1460,18 @@
         "keys": "Klavye",
         "pad": "Kol",
         "touch": "Dokunmatik",
-        "trackpad": "İzleme dörtgeni"
+        "trackpad": "İzleme dörtgeni",
+        "gear": "Yayın ayarları",
+        "settings": "Yayın ayarları",
+        "sensitivity": "İzleme dörtgeni duyarlılığı",
+        "accel": "Hızlanma",
+        "accelHint": "Daha hızlı bir kaydırma imleci daha uzağa taşır",
+        "resolution": "Çözünürlük",
+        "resolutionAuto": "Otomatik (üst bölme)",
+        "bitrateAuto": "Otomatik bit hızı",
+        "fps": "Kare hızı",
+        "fpsAuto": "Otomatik",
+        "apply": "Uygula",
+        "close": "Kapat"
     }
 }

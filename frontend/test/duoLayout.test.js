@@ -6,10 +6,11 @@
  * trackpad and the bottom-half pad.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { PAD, TouchPadState } from '../js/stream/TouchPadState.js';
+import { PAD, TouchPadState, stickFromFinger } from '../js/stream/TouchPadState.js';
 import { GamepadManager } from '../js/stream/GamepadManager.js';
 import {
     cycleDuoForce,
+    DUO_SPLIT_NUDGE,
     duoAutoSize,
     duoPadIds,
     duoPaneDeviceSize,
@@ -24,6 +25,13 @@ import {
     triggerLevel,
     writeDuoMode,
 } from '../js/ui/duo/duoLayout.js';
+import { scalePointerDelta } from '../js/ui/duo/duoTrackpad.js';
+import {
+    clampTrackGain,
+    qualityPatchFromForm,
+    readTrackSettings,
+    writeTrackSettings,
+} from '../js/ui/duo/duoSettings.js';
 import {
     keyboardKeyCodes,
     keyboardRows,
@@ -81,20 +89,21 @@ describe('Auto resolution for the top pane', () => {
         expect(evenDevicePx(1, 1)).toBe(2);
     });
 
-    it('asks for the top pane under the header, and only when Auto is split', () => {
-        const header = estimateHeaderCss(0);
-        expect(header).toBe(48);
-        const panes = duoPanes({ width: 393, height: 546, header });
-        expect(panes.video).toEqual({ width: 393, height: 546 / 2 - 48 });
-        expect(panes.panel.height).toBe(546 / 2);
-        // The panel is the other half: it does not eat the video.
-        expect(panes.video.height + header + panes.panel.height).toBe(546);
+    it('asks for the top pane, taller than half, and only when Auto is split', () => {
+        expect(estimateHeaderCss(0)).toBe(48);
+        const panes = duoPanes({ width: 393, height: 546, header: 48 });
+        const panel = 546 / 2 - DUO_SPLIT_NUDGE;
+        expect(panes.panel.height).toBe(panel);
+        expect(panes.video).toEqual({ width: 393, height: 546 - panel });
+        expect(panes.video.height).toBeGreaterThan(546 / 2);
+        // The floating header does not consume a row.
+        expect(panes.video.height + panes.panel.height).toBe(546);
         const px = duoPaneDeviceSize(panes.video.width, panes.video.height, 3);
-        expect(px).toEqual({ width: 1180, height: 676 });
+        expect(px).toEqual({ width: 1180, height: evenDevicePx(panes.video.height, 3) });
         const asked = duoAutoSize('auto', px);
         expect(asked).toMatchObject({
-            height: 676,
-            aspect: '1180:676',
+            height: px.height,
+            aspect: px.width + ':' + px.height,
             matchDisplay: true,
             allowUpscale: true,
             followsScreen: true,
@@ -112,36 +121,67 @@ describe('Auto resolution for the top pane', () => {
             document,
             getComputedStyle: window.getComputedStyle.bind(window),
         };
-        expect(measureDuoPane(win, store)).toEqual({ width: 1180, height: 676 });
+        const panes = duoPanes({ width: 393, height: 546 });
+        expect(measureDuoPane(win, store)).toEqual({
+            width: evenDevicePx(panes.video.width, 3),
+            height: evenDevicePx(panes.video.height, 3),
+        });
         store.setItem('mw_duo_force', 'off');
         expect(measureDuoPane(win, store)).toBeNull();
     });
 });
 
 describe('bottom-half Xbox pad', () => {
-    it('fits every control inside the panel, triggers included', () => {
-        const layout = layoutDuoPad({ width: 393, height: 220 });
-        const ids = layout.controls.map((c) => c.id);
-        for (const id of duoPadIds()) expect(ids).toContain(id);
-        for (const c of layout.controls) {
-            expect(c.x).toBeGreaterThanOrEqual(0);
-            expect(c.y).toBeGreaterThanOrEqual(0);
-            expect(c.x + c.w).toBeLessThanOrEqual(393 + 0.01);
-            expect(c.y + c.h).toBeLessThanOrEqual(220 + 0.01);
+    it('stacks the shoulders on the edges and keeps the middle clear', () => {
+        const layout = layoutDuoPad({ width: 393, height: 196 });
+        const byId = Object.fromEntries(layout.controls.map((c) => [c.id, c]));
+        for (const id of duoPadIds()) expect(byId[id]).toBeTruthy();
+        expect(byId.lt.kind).toBe('trigger');
+        expect(byId.rt.button).toBe(PAD.RT);
+        expect(byId.l3.buttons).toContain(PAD.L3);
+        expect(byId.r3.buttons).toContain(PAD.R3);
+        expect(byId.lt.x).toBeLessThan(12);
+        expect(byId.lb.x).toBe(byId.lt.x);
+        expect(byId.l3.x).toBe(byId.lt.x);
+        expect(byId.lt.y).toBeLessThan(byId.lb.y);
+        expect(byId.lb.y).toBeLessThan(byId.l3.y);
+        expect(byId.rt.x).toBeGreaterThan(300);
+        expect(byId.rt.x).toBe(byId.rb.x);
+        expect(byId.r3.x).toBe(byId.rt.x);
+        expect(byId.rt.y).toBeLessThan(byId.rb.y);
+        expect(byId.rb.y).toBeLessThan(byId.r3.y);
+        expect(byId.y.cy).toBeLessThan(byId.a.cy);
+        expect(byId.x.cx).toBeLessThan(byId.b.cx);
+        expect(byId.guide.r).toBeGreaterThan(byId.view.r);
+        expect(byId['stick-left'].restY).toBeLessThan(byId.dpad.cy);
+        expect(byId.lt.w).toBeGreaterThanOrEqual(48);
+        expect(byId.a.r * 2).toBeGreaterThanOrEqual(36);
+        expect(byId['stick-left'].radius).toBeGreaterThanOrEqual(36);
+        expect(byId.guide.r * 2).toBeGreaterThanOrEqual(28);
+        expect(byId['stick-left'].radius).toBe(layout.radius);
+        const shapes = layout.controls.map(padShape);
+        for (const shape of shapes) {
+            const box = shapeBox(shape);
+            expect(box.x).toBeGreaterThanOrEqual(-0.01);
+            expect(box.y).toBeGreaterThanOrEqual(-0.01);
+            expect(box.x + box.w).toBeLessThanOrEqual(393.5);
+            expect(box.y + box.h).toBeLessThanOrEqual(196.5);
         }
-        const lt = layout.controls.find((c) => c.id === 'lt');
-        const rt = layout.controls.find((c) => c.id === 'rt');
-        expect(lt.kind).toBe('trigger');
-        expect(rt.button).toBe(PAD.RT);
-        const left = layout.controls.find((c) => c.id === 'stick-left');
-        const right = layout.controls.find((c) => c.id === 'stick-right');
-        const dpad = layout.controls.find((c) => c.id === 'dpad');
-        const faceX = layout.controls.find((c) => c.id === 'x');
-        expect(left.restX + layout.radius).toBeLessThan(dpad.x - 2);
-        expect(right.restX - layout.radius).toBeGreaterThan(dpad.x + dpad.w + 2);
-        expect(right.restX + layout.radius).toBeLessThan(faceX.cx - faceX.r);
-        expect(triggerLevel(lt.y + lt.h - 1, lt)).toBe(1);
-        expect(triggerLevel(lt.y + 1, lt)).toBeLessThan(0.2);
+        for (let i = 0; i < shapes.length; i++) {
+            for (let j = i + 1; j < shapes.length; j++) {
+                expect(shapesClear(shapes[i], shapes[j], 3)).toBe(true);
+            }
+        }
+        expect(triggerLevel(byId.lt.y + byId.lt.h - 1, byId.lt)).toBe(1);
+        expect(triggerLevel(byId.lt.y + 1, byId.lt)).toBeLessThan(0.2);
+        const origin = { x: byId['stick-left'].restX, y: byId['stick-left'].restY };
+        const fingerX = origin.x + byId['stick-left'].radius;
+        const moved = stickFromFinger(origin, fingerX, origin.y, byId['stick-left'].radius);
+        expect(Math.hypot(fingerX - moved.ox, origin.y - moved.oy)).toBeCloseTo(
+            byId['stick-left'].radius,
+            5,
+        );
+        expect(Math.hypot(moved.ax, moved.ay)).toBeCloseTo(1, 5);
     });
 
     it('holds a stick and a face button at the same time, and feathers LT', () => {
@@ -329,3 +369,85 @@ describe('bottom panel', () => {
         panel.destroy();
     });
 });
+
+describe('trackpad gain and the shared stream settings', () => {
+    it('raises the default and accelerates a flick without touching a slow drag much', () => {
+        expect(clampTrackGain(undefined)).toBe(2.4);
+        expect(clampTrackGain(9)).toBe(4);
+        expect(clampTrackGain(0.1)).toBe(0.5);
+        const slow = scalePointerDelta(2, 0, 2.4, true);
+        const flick = scalePointerDelta(40, 0, 2.4, true);
+        expect(slow.dx).toBeGreaterThan(2.4 * 2);
+        expect(slow.dx).toBeLessThan(2.4 * 2 * 1.2);
+        expect(flick.dx).toBeGreaterThan(slow.dx * 10);
+        const plain = scalePointerDelta(3, 4, 2, false);
+        expect(plain).toEqual({ dx: 6, dy: 8 });
+        const store = memory();
+        expect(readTrackSettings(store).gain).toBe(2.4);
+        writeTrackSettings(store, { gain: 3.25, accel: true });
+        expect(readTrackSettings(store)).toEqual({ gain: 3.3, accel: true });
+    });
+
+    it('writes resolution, bitrate, fps and codec into the existing settings object', () => {
+        const patch = qualityPatchFromForm({
+            resolution: '1080',
+            bitrateMbps: 20,
+            bitrateAuto: false,
+            fps: 60,
+            codec: 'h264',
+        });
+        expect(patch).toEqual({
+            stream_resolution: 'fixed',
+            stream_height: 1080,
+            stream_bitrate: 20000,
+            stream_bitrate_auto: false,
+            stream_fps: 60,
+            video_codec: 'h264',
+        });
+        expect(
+            qualityPatchFromForm({
+                resolution: 'auto',
+                bitrateMbps: 8,
+                bitrateAuto: true,
+                fps: 0,
+                codec: 'auto',
+            }).stream_resolution,
+        ).toBe('auto');
+    });
+});
+
+function padShape(c) {
+    if (c.kind === 'stick') return { kind: 'circle', cx: c.restX, cy: c.restY, r: c.radius };
+    if (c.r) return { kind: 'circle', cx: c.cx, cy: c.cy, r: c.r };
+    return { kind: 'box', x: c.x, y: c.y, w: c.w, h: c.h };
+}
+
+function shapeBox(shape) {
+    if (shape.kind === 'circle') {
+        return {
+            x: shape.cx - shape.r,
+            y: shape.cy - shape.r,
+            w: shape.r * 2,
+            h: shape.r * 2,
+        };
+    }
+    return shape;
+}
+
+function shapesClear(a, b, minGap) {
+    if (a.kind === 'circle' && b.kind === 'circle') {
+        return Math.hypot(a.cx - b.cx, a.cy - b.cy) >= a.r + b.r + minGap - 0.01;
+    }
+    if (a.kind === 'circle' || b.kind === 'circle') {
+        const circle = a.kind === 'circle' ? a : b;
+        const box = a.kind === 'box' ? a : b;
+        const ex = box.x - minGap;
+        const ey = box.y - minGap;
+        const cx = Math.max(ex, Math.min(circle.cx, ex + box.w + minGap * 2));
+        const cy = Math.max(ey, Math.min(circle.cy, ey + box.h + minGap * 2));
+        return Math.hypot(circle.cx - cx, circle.cy - cy) + 0.01 >= circle.r;
+    }
+    const gapX = Math.max(a.x - (b.x + b.w), b.x - (a.x + a.w));
+    const gapY = Math.max(a.y - (b.y + b.h), b.y - (a.y + a.h));
+    return gapX >= minGap - 0.01 || gapY >= minGap - 0.01;
+}

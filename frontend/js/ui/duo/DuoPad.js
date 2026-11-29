@@ -12,7 +12,6 @@
  */
 
 import { buttonsAt, stickAt } from '../../stream/TouchPadState.js';
-import { touchPadLabel } from '../TouchPadView.js';
 import { layoutDuoPad, triggerLevel } from './duoLayout.js';
 
 /**
@@ -102,7 +101,24 @@ function triggerAt(controls, x, y) {
     return null;
 }
 
-const LABELS = { view: '⧉', menu: '≡', guide: 'G', lt: 'LT', rt: 'RT' };
+const LABELS = {
+    lt: 'L2',
+    rt: 'R2',
+    lb: 'L1',
+    rb: 'R1',
+    l3: 'L3',
+    r3: 'R3',
+    a: 'A',
+    b: 'B',
+    x: 'X',
+    y: 'Y',
+};
+
+const ICONS = {
+    view: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="9" y="6" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+    menu: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    guide: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 8l8 8M16 8l-8 8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+};
 
 /**
  * Draws layoutDuoPad and feeds DuoPadInput. Pointer events, so a mouse in a
@@ -162,7 +178,6 @@ export class DuoPadView {
         this._el.replaceChildren();
         this._rings = {};
         this._fills = {};
-        this._el.style.fontSize = Math.round(layout.d * 0.32) + 'px';
         for (const c of layout.controls) {
             if (c.kind === 'stick') this._drawStick(c, layout);
             else if (c.kind === 'dpad') this._drawDpad(c);
@@ -173,9 +188,16 @@ export class DuoPadView {
 
     _drawButton(c) {
         const el = document.createElement('div');
-        el.className = 'touch-pad-btn' + (c.r ? ' is-round' : '') + (c.pill ? ' is-pill' : '');
+        el.className =
+            'touch-pad-btn' +
+            (c.r ? ' is-round' : '') +
+            (c.pill ? ' is-pill' : '') +
+            (c.guide ? ' is-guide' : '') +
+            (c.edge ? ' is-edge' : '');
         el.dataset.control = c.id;
-        el.textContent = LABELS[c.id] || touchPadLabel('xbox', c.id);
+        if (ICONS[c.id]) el.innerHTML = ICONS[c.id];
+        else el.textContent = LABELS[c.id] || c.id.toUpperCase();
+        el.style.fontSize = Math.max(13, Math.round(Math.min(c.w, c.h) * 0.38)) + 'px';
         place(el, c.x, c.y, c.w, c.h);
         this._el.appendChild(el);
     }
@@ -186,8 +208,10 @@ export class DuoPadView {
         el.dataset.control = c.id;
         const fill = document.createElement('div');
         fill.className = 'duo-trigger-fill';
+        el.classList.add('is-pill', 'is-edge');
         const label = document.createElement('span');
         label.textContent = LABELS[c.id] || c.id.toUpperCase();
+        el.style.fontSize = Math.max(13, Math.round(Math.min(c.w, c.h) * 0.38)) + 'px';
         el.append(fill, label);
         place(el, c.x, c.y, c.w, c.h);
         this._el.appendChild(el);
@@ -218,15 +242,20 @@ export class DuoPadView {
         zone.className = 'touch-pad-zone';
         place(zone, c.x, c.y, c.w, c.h);
         this._el.appendChild(zone);
-        const size = layout.radius * 2;
+        // Diameter is twice the travel radius passed to stickDown / stickFromFinger.
+        // The knob centre is the finger, clamped to that radius, so a full throw
+        // sits on the ring edge rather than inside an arbitrary outline.
+        const rad = c.radius || layout.radius;
+        const size = rad * 2;
         const ring = document.createElement('div');
-        ring.className = 'touch-pad-ring';
+        ring.className = 'touch-pad-ring' + (c.side === 'right' ? ' is-right' : '');
+        ring.dataset.control = c.id;
         place(ring, 0, 0, size, size);
         const knob = document.createElement('div');
         knob.className = 'touch-pad-knob';
         ring.appendChild(knob);
         this._el.appendChild(ring);
-        this._rings[c.side] = { ring, knob, control: c, radius: layout.radius };
+        this._rings[c.side] = { ring, knob, control: c, radius: rad };
         this._drawRing(c.side);
     }
 
@@ -238,6 +267,9 @@ export class DuoPadView {
         const y = view ? view.y : r.control.restY;
         r.ring.style.transform = `translate(${x - r.radius}px, ${y - r.radius}px)`;
         r.ring.classList.toggle('is-held', !!view);
+        const kx = view ? view.kx - x : 0;
+        const ky = view ? view.ky - y : 0;
+        r.knob.style.transform = `translate(calc(-50% + ${kx}px), calc(-50% + ${ky}px))`;
     }
 
     _render() {
