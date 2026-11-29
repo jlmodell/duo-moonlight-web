@@ -164,6 +164,20 @@ export class TouchPadState {
         this.buttons[i].value = down ? 1 : 0;
     }
 
+    /**
+     * Hold a trigger (LT or RT) at an analog level. The host reads
+     * `buttons[6|7].value` as 0..255. `0` lets the trigger go.
+     * @param {number} index PAD.LT or PAD.RT
+     * @param {number} value 0..1
+     */
+    setAnalog(index, value) {
+        const b = this.buttons[index];
+        if (!b) return;
+        const v = Math.max(0, Math.min(1, Number(value) || 0));
+        b.pressed = v > 0;
+        b.value = v;
+    }
+
     _late() {
         if (this._onLateChange) this._onLateChange();
     }

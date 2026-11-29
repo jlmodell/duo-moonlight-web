@@ -1448,5 +1448,15 @@
     },
     "handoff": {
         "reopen": "此链接已被使用或已过期。请从任务栏重新打开 MoonlightWeb。"
+    },
+    "duo": {
+        "toggle": "Duo",
+        "toggleAuto": "Duo 布局：展开时自动启用",
+        "toggleOn": "Duo 布局：竖屏时启用",
+        "toggleOff": "Duo 布局：关闭",
+        "keys": "键盘",
+        "pad": "手柄",
+        "touch": "触控",
+        "trackpad": "触控板"
     }
 }

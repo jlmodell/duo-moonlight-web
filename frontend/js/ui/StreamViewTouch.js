@@ -18,6 +18,22 @@
 /** @typedef {import('./StreamView.js').StreamView} StreamViewInstance */
 
 /**
+ * A finger on the picture while Duo layout is up. Header buttons keep the
+ * normal path so Stop still clicks. A free function so a copied handler
+ * (the touch tests bind methods onto a stub) still finds it.
+ * @param {StreamViewInstance} view
+ * @param {Event} e
+ */
+function duoPictureTouch(view, e) {
+    if (!view._duo || !view._duo.active()) return false;
+    const target = /** @type {Element} */ (e.target);
+    if (target && target.closest && target.closest('button, .stream-header, .duo-panel'))
+        return false;
+    e.preventDefault();
+    return true;
+}
+
+/**
  * Touch input (mobile trackpad-like) subsystem for StreamView.
  *
  * Extracted from StreamView; plain prototype methods (`this` = the StreamView
@@ -37,6 +53,10 @@ export class StreamViewTouch {
      * @this {StreamViewInstance}
      */
     handleTouchStart(e) {
+        // Duo split: the bottom panel owns the trackpad, and touch mode sends
+        // absolute moves from pointer events. Header buttons keep the normal
+        // path so Stop still clicks. The panel stops its own events.
+        if (duoPictureTouch(this, e)) return;
         // Touch Screen Mode: the pointer a mouse brought back goes with the
         // first touch (issue #61).
         if (this._touchScreenPointer && this._touchScreenPointer.touched()) {
@@ -342,6 +362,7 @@ export class StreamViewTouch {
      * @this {StreamViewInstance}
      */
     handleTouchMove(e) {
+        if (duoPictureTouch(this, e)) return;
         if (e.target.closest('button') || e.target.closest('#stream-stats-overlay')) return;
         e.preventDefault();
         if (!this._touchActive) return;
@@ -593,6 +614,14 @@ export class StreamViewTouch {
      * @this {StreamViewInstance}
      */
     handleTouchEnd(e) {
+        if (
+            this._duo &&
+            this._duo.active() &&
+            !(e.target.closest && e.target.closest('button, #stream-stats-overlay'))
+        ) {
+            e.preventDefault();
+            return;
+        }
         // UI buttons / stats card: suppress the browser's synthetic click — it
         // hit-tests at dispatch time, so a tap that tears the stream view down
         // (Stop) can ghost-fire on whatever the next view puts under the

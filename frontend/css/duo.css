@@ -1,0 +1,240 @@
+/*
+ * MoonlightWeb — Duo layout (fork).
+ * The unfolded iPhone Duo, portrait, fold horizontal: picture in the top
+ * half, keyboard / trackpad / Xbox pad in the bottom half. Folded and
+ * landscape keep the ordinary full-screen overlay (no .is-duo).
+ */
+
+.stream-overlay.is-duo {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+    box-sizing: border-box;
+}
+
+/* Header and picture share the top half. The header keeps its own top
+   safe-area padding; the picture starts under it, letterboxed. */
+.stream-overlay.is-duo .stream-header {
+    display: flex !important;
+    position: relative !important;
+    grid-row: 1;
+    grid-column: 1;
+    align-self: start;
+    z-index: 6;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+}
+
+.stream-overlay.is-duo .stream-canvas-area {
+    grid-row: 1;
+    grid-column: 1;
+    min-height: 0;
+    min-width: 0;
+    padding-top: var(--duo-header-h, 48px);
+    box-sizing: border-box;
+}
+
+/* iOS CSS-fullscreen pins the picture over the whole screen. In the split
+   that would cover the bottom panel, so the picture stays in its grid cell. */
+.stream-overlay.is-duo.stream-css-fs .stream-canvas-area {
+    position: relative !important;
+    inset: auto !important;
+    z-index: auto !important;
+}
+
+.stream-overlay.is-duo .duo-panel {
+    grid-row: 2;
+    grid-column: 1;
+    min-height: 0;
+    min-width: 0;
+}
+
+.duo-panel {
+    display: flex;
+    flex-direction: column;
+    background: var(--surface-1, #0a0e13);
+    border-top: 1px solid rgba(0, 229, 255, 0.28);
+    padding-bottom: env(safe-area-inset-bottom);
+    box-sizing: border-box;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    z-index: 7;
+}
+
+.duo-modes {
+    display: flex;
+    gap: 6px;
+    flex: 0 0 auto;
+    padding: 6px 8px 4px;
+}
+
+.duo-mode {
+    flex: 1;
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: var(--surface-3, #161e28);
+    color: var(--text-2, #8ea7b4);
+    font: 600 12px/1 inherit;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 8px 4px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.duo-mode.is-on {
+    color: var(--on-accent, #07090b);
+    background: var(--accent-1, #fcee0a);
+    border-color: var(--accent-1, #fcee0a);
+}
+
+.duo-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.duo-kb {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 2px 4px 0;
+}
+
+.duo-kb-row {
+    display: flex;
+    gap: 3px;
+    flex: 1 1 0;
+    min-height: 0;
+}
+
+.duo-kb .duo-kb-row.is-fn {
+    display: none;
+}
+
+.duo-kb.is-fn .duo-kb-row.is-base {
+    display: none;
+}
+
+.duo-kb.is-fn .duo-kb-row.is-fn {
+    display: flex;
+}
+
+.duo-key {
+    flex: 1 1 0;
+    min-width: 0;
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: var(--surface-3, #161e28);
+    color: var(--text-1, #eafdff);
+    font: 600 11px/1 inherit;
+    border-radius: 5px;
+    padding: 0 1px;
+    cursor: pointer;
+    touch-action: none;
+}
+
+.duo-key.is-mod,
+.duo-key.is-fn-key {
+    color: var(--neon-cyan, #00e5ff);
+}
+
+.duo-key.is-held,
+.duo-key.is-latched,
+.duo-key.is-locked {
+    background: rgba(0, 229, 255, 0.22);
+    border-color: var(--neon-cyan, #00e5ff);
+    color: var(--text-1, #fff);
+}
+
+.duo-key.is-locked {
+    background: var(--neon-cyan, #00e5ff);
+    color: #041016;
+}
+
+.duo-trackpad {
+    flex: 0 0 28%;
+    min-height: 56px;
+    margin: 4px;
+    border-radius: 10px;
+    border: 1px dashed rgba(0, 229, 255, 0.45);
+    background:
+        radial-gradient(circle at 50% 40%, rgba(0, 229, 255, 0.08), transparent 60%),
+        var(--surface-0, #05080b);
+    touch-action: none;
+    position: relative;
+}
+
+.duo-trackpad::after {
+    content: 'trackpad';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    text-align: center;
+    color: var(--text-3, #51626d);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    pointer-events: none;
+}
+
+.duo-pad-host {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.duo-pad-layer {
+    /* The whole stage is the pad: a gap between buttons is not the trackpad. */
+    pointer-events: auto;
+}
+
+.duo-trigger {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.duo-trigger-fill {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 0;
+    background: rgba(252, 238, 10, 0.55);
+    pointer-events: none;
+}
+
+.duo-trigger span {
+    position: relative;
+    z-index: 1;
+    padding-bottom: 4px;
+}
+
+.stream-duo-btn {
+    padding: 7px 12px;
+    font-size: 12px;
+    margin-right: 8px;
+}
+
+.stream-duo-btn.is-on {
+    color: var(--on-accent, #07090b);
+    background: var(--accent-1, #fcee0a);
+}
+
+.stream-canvas-area.duo-touch-target {
+    cursor: crosshair;
+}

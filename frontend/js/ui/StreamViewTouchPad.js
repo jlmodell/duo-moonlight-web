@@ -246,6 +246,8 @@ export class StreamViewTouchPad {
      * @this {StreamViewInstance}
      */
     _plugTouchPad({ yields = false } = {}) {
+        // The bottom-half pad is the virtual controller while the split is up.
+        if (this._duo && this._duo.active()) return;
         const gm = this._gamepadManager;
         if (!gm || gm.hasVirtual()) return;
         this._ensureTouchPad();
@@ -268,6 +270,7 @@ export class StreamViewTouchPad {
      * @this {StreamViewInstance}
      */
     _startTouchPad() {
+        if (this._duo && this._duo.active()) return;
         // Unmounted is taken away, in the turn it took to get here.
         if (this._touchPadStarted || !this._stopTouchWatch || !this._gamepadManager) return;
         if (!this._touchPadAvailable()) return;
@@ -356,8 +359,26 @@ export class StreamViewTouchPad {
      * @this {StreamViewInstance}
      */
     _syncTouchPad() {
+        if (this._duo && this._duo.active()) {
+            if (this._touchPadView) this._touchPadView.setVisible(false);
+            for (const el of [this._touchPadBtn, this._touchPadHandle]) {
+                if (!el) continue;
+                el.hidden = true;
+                el.classList.remove('is-on');
+            }
+            // The overlay pad must not stay plugged while the split is up.
+            // The bottom-half pad is a different state; leave that one alone.
+            const gm = this._gamepadManager;
+            if (gm && gm._virtual && gm._virtual === this._touchPadState) gm.detachVirtual();
+            return;
+        }
         const available = this._touchPadAvailable();
         const gm = this._gamepadManager;
+        // Coming back from the split: the overlay pad was unplugged so it
+        // would not sit next to the bottom-half one. Put it back if it was on.
+        if (available && this._touchPadShown && gm && !gm.hasVirtual() && this._touchPadState) {
+            gm.attachVirtual(this._touchPadState, { yields: !!this._touchPadYields });
+        }
         const plugged = !!gm && gm.hasVirtual();
         const on = available && plugged && this._touchPadShown === true;
         for (const el of [this._touchPadBtn, this._touchPadHandle]) {

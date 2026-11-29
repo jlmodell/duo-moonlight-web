@@ -1,0 +1,229 @@
+/*
+ * MoonlightWeb — browser-based Sunshine/GameStream client.
+ * Copyright (C) 2026 Bruno Martin <brunoocto@gmail.com>
+ *
+ * This program is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the Free
+ * Software Foundation, either version 3 of the License, or (at your option)
+ * any later version.
+ *
+ * Duo layout (fork): watches the viewport, splits the stream overlay, and
+ * remembers the bottom panel. Folded and landscape leave the overlay alone.
+ */
+
+import { t } from '../../i18n/i18n.js';
+import {
+    cycleDuoForce,
+    duoSplitActive,
+    measureDuoPane,
+    readDuoForce,
+    readDuoMode,
+    writeDuoForce,
+    writeDuoMode,
+} from './duoLayout.js';
+import { DuoPanel } from './DuoPanel.js';
+
+/**
+ * @param {import('../StreamView.js').StreamView} view
+ */
+export class DuoController {
+    constructor(view) {
+        this.view = view;
+        this._active = false;
+        this._attached = false;
+        this._paneKey = '';
+        this._panel = null;
+        this._btn = null;
+        this._timer = null;
+        this._ready = false;
+        this._onResize = () => this._schedule();
+    }
+
+    mount() {
+        const root = this.view._rootEl;
+        if (!root || this._btn) return;
+        this._btn = document.createElement('button');
+        this._btn.type = 'button';
+        this._btn.className = 'btn btn-secondary stream-duo-btn';
+        this._btn.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this._cycle();
+        });
+        const quit = root.querySelector('#btn-stream-quit');
+        if (quit && quit.parentElement) quit.parentElement.insertBefore(this._btn, quit);
+        else root.appendChild(this._btn);
+        window.addEventListener('resize', this._onResize);
+        window.addEventListener('orientationchange', this._onResize);
+        if (window.visualViewport) window.visualViewport.addEventListener('resize', this._onResize);
+        this.sync();
+        this._ready = true;
+    }
+
+    destroy() {
+        if (this._timer) clearTimeout(this._timer);
+        window.removeEventListener('resize', this._onResize);
+        window.removeEventListener('orientationchange', this._onResize);
+        if (window.visualViewport)
+            window.visualViewport.removeEventListener('resize', this._onResize);
+        this._detachPad();
+        if (this._panel) this._panel.destroy();
+        this._panel = null;
+        if (this._btn) this._btn.remove();
+        this._btn = null;
+        const root = this.view._rootEl;
+        if (root) root.classList.remove('is-duo');
+    }
+
+    active() {
+        return this._active;
+    }
+
+    mode() {
+        return this._panel ? this._panel.mode : readDuoMode(storage());
+    }
+
+    /** The input channel and the gamepad manager now exist. */
+    onInputReady() {
+        if (this._panel && this._panel.mode === 'pad') this._panel.relayout();
+        this._flushPad();
+    }
+
+    sync() {
+        const root = this.view._rootEl;
+        if (!root) return;
+        const force = readDuoForce(storage());
+        const was = this._active;
+        this._active = duoSplitActive({
+            width: window.innerWidth,
+            height: window.innerHeight,
+            force,
+        });
+        root.classList.toggle('is-duo', this._active);
+        this._paintButton(force);
+        if (this._active) this._ensurePanel();
+        else this._removePanel();
+        const header = root.querySelector('.stream-header');
+        if (header && this._active) {
+            root.style.setProperty('--duo-header-h', header.offsetHeight + 'px');
+        }
+        const pane = measureDuoPane(window, storage());
+        const key = pane ? pane.width + 'x' + pane.height : '';
+        const changed = this._ready && (was !== this._active || (key && key !== this._paneKey));
+        this._paneKey = key;
+        if (changed && typeof this.view.onDuoLayoutChanged === 'function') {
+            this.view.onDuoLayoutChanged();
+        }
+    }
+
+    _schedule() {
+        if (this._timer) clearTimeout(this._timer);
+        this._timer = setTimeout(() => {
+            this._timer = null;
+            this.sync();
+            if (this._panel) this._panel.relayout();
+        }, 350);
+    }
+
+    _cycle() {
+        const store = storage();
+        const next = cycleDuoForce(readDuoForce(store));
+        writeDuoForce(store, next);
+        this.sync();
+    }
+
+    _paintButton(force) {
+        const btn = this._btn;
+        if (!btn) return;
+        const portrait = window.innerHeight > window.innerWidth;
+        btn.hidden = !portrait && force === 'auto' && !this._active;
+        const label =
+            force === 'on'
+                ? t('duo.toggleOn')
+                : force === 'off'
+                  ? t('duo.toggleOff')
+                  : t('duo.toggleAuto');
+        btn.textContent = t('duo.toggle');
+        btn.title = label;
+        btn.setAttribute('aria-label', label);
+        btn.setAttribute('aria-pressed', this._active ? 'true' : 'false');
+        btn.classList.toggle('is-on', this._active);
+    }
+
+    _ensurePanel() {
+        if (this._panel) return;
+        const root = this.view._rootEl;
+        this._panel = new DuoPanel(root, {
+            mode: readDuoMode(storage()),
+            sendKey: (msg) => {
+                if (typeof this.view._sendKeyEvent === 'function') this.view._sendKeyEvent(msg);
+            },
+            move: (dx, dy) => {
+                if (typeof this.view._sendRelativeMouse === 'function')
+                    this.view._sendRelativeMouse(dx, dy);
+            },
+            button: (button, down) => {
+                if (typeof this.view._sendMouseButton === 'function')
+                    this.view._sendMouseButton(button, down);
+            },
+            wheel: (dx, dy) => {
+                const send = this.view.webrtc && this.view.webrtc.send;
+                if (!send) return;
+                if (dy) send.call(this.view.webrtc, { type: 'mousewheel', delta: dy });
+                if (dx) send.call(this.view.webrtc, { type: 'mousehwheel', delta: -dx });
+            },
+            abs: (x, y) => {
+                if (typeof this.view._sendAbsTouch === 'function') this.view._sendAbsTouch(x, y);
+            },
+            onMode: (mode) => {
+                writeDuoMode(storage(), mode);
+                if (mode !== 'pad') this._detachPad();
+            },
+            onPad: (state) => this._onPad(state),
+        });
+        this._panel.mount();
+        this._panel.bindPicture(this.view.inputEl || this.view.canvasArea);
+        if (typeof this.view._syncTouchPad === 'function') this.view._syncTouchPad();
+    }
+
+    _removePanel() {
+        this._detachPad();
+        if (this._panel) this._panel.destroy();
+        this._panel = null;
+        if (typeof this.view._syncTouchPad === 'function') this.view._syncTouchPad();
+    }
+
+    _onPad(state) {
+        this._padState = state;
+        if (!state) {
+            this._detachPad();
+            return;
+        }
+        const gm = this.view._gamepadManager;
+        if (!gm) return;
+        if (!this._attached) {
+            gm.attachVirtual(state);
+            this._attached = true;
+        }
+        if (typeof gm.pokeVirtual === 'function') gm.pokeVirtual();
+    }
+
+    _flushPad() {
+        if (this._padState) this._onPad(this._padState);
+    }
+
+    _detachPad() {
+        if (!this._attached) return;
+        const gm = this.view._gamepadManager;
+        if (gm) gm.detachVirtual();
+        this._attached = false;
+    }
+}
+
+function storage() {
+    try {
+        return localStorage;
+    } catch (e) {
+        return null;
+    }
+}
