@@ -1478,6 +1478,11 @@
         "mouseLeft": "Gauche",
         "mouseMiddle": "Milieu",
         "mouseRight": "Droite",
-        "zoomReset": "Réinitialiser le zoom"
+        "zoomReset": "Réinitialiser le zoom",
+        "customize": "Personnaliser la manette",
+        "editDone": "OK",
+        "editReset": "Réinitialiser",
+        "editSnap": "Aimant",
+        "editOpacity": "Opacité"
     }
 }

@@ -44,6 +44,16 @@ import {
 import { createAbsoluteSession, createTrackpadSession } from '../js/ui/duo/duoTrackpad.js';
 import { DuoPadInput } from '../js/ui/duo/DuoPad.js';
 import { DuoKeyboard } from '../js/ui/duo/DuoKeyboard.js';
+import { DuoPadView } from '../js/ui/duo/DuoPad.js';
+import {
+    applyPadLayout,
+    capturePadLayout,
+    moveControls,
+    padLayoutBucket,
+    readPadStore,
+    resizeControls,
+    snapCenter,
+} from '../js/ui/duo/duoPadEdit.js';
 import { DuoPanel } from '../js/ui/duo/DuoPanel.js';
 
 function memory() {
@@ -169,8 +179,10 @@ describe('bottom-half Xbox pad', () => {
         expect(byId.r3.cx).toBeGreaterThan(byId['stick-right'].restX);
         expect(byId.y.cy).toBeLessThan(byId.a.cy);
         expect(byId.x.cx).toBeLessThan(byId.b.cx);
-        expect(byId.y.cx).toBeGreaterThan(393 * 0.6);
-        expect(byId.a.r).toBeCloseTo(byId.dpad.arm / 2, 3);
+        expect(byId.y.cx).toBeGreaterThan(393 * 0.55);
+        expect(byId.a.r).toBeGreaterThan(byId.lt.r * 0.75);
+        expect(byId['stick-left'].radius).toBeCloseTo(byId['stick-right'].radius, 3);
+        expect(byId['stick-left'].restX).toBeLessThan(393 * 0.45);
         expect(byId.view.pill).toBe(true);
         expect(byId.menu.pill).toBe(true);
         expect(byId['stick-left'].radius).toBe(layout.radius);
@@ -408,6 +420,95 @@ describe('picture zoom and a dropped stream', () => {
         expect(isStreamDropError(pin, { isPaired: false })).toBe(false);
         expect(isStreamDropError({ responseBody: { code: 'connection_lost' } })).toBe(true);
         expect(isStreamDropError({ message: 'Launch failed' }, { isPaired: true })).toBe(false);
+    });
+});
+
+describe('pad editor', () => {
+    it('snaps a centre to the grid and to the mirror of another control', () => {
+        const others = [{ cx: 255, cy: 160, w: 58, h: 58 }];
+        const raw = snapCenter(136, 90, { w: 58, h: 58 }, others, 393, 196);
+        expect(raw.cx).toBe(393 - 255);
+        expect(raw.guides.some((g) => g.kind === 'mirror' && g.axis === 'x')).toBe(true);
+        const grid = snapCenter(14, 14, { w: 20, h: 20 }, [], 393, 196);
+        expect(grid.cx).toBe(10);
+        expect(grid.cy).toBe(10);
+    });
+
+    it('keeps a fractional layout across a small size change, and snaps a resize', () => {
+        const base = layoutDuoPad({ width: 393, height: 196 });
+        const store = memory();
+        const moved = moveControls(
+            base,
+            ['stick-left'],
+            12,
+            0,
+            393,
+            196,
+            false,
+        );
+        const captured = capturePadLayout(moved.layout, 393, 196);
+        store.setItem('mw_duo_pad_layout', JSON.stringify({ v: 1, snap: true, opacity: 1, layouts: { [padLayoutBucket(393, 196)]: captured } }));
+        const again = applyPadLayout(
+            layoutDuoPad({ width: 400, height: 200 }),
+            readPadStore(store).layouts[padLayoutBucket(393, 196)],
+            400,
+            200,
+        );
+        const left = again.controls.find((c) => c.id === 'stick-left');
+        const savedCx = moved.layout.controls.find((c) => c.id === 'stick-left').restX / 393;
+        expect(left.restX / 400).toBeCloseTo(savedCx, 2);
+        const grown = resizeControls(base, ['a'], 47, 393, 196, true);
+        const a = grown.layout.controls.find((c) => c.id === 'a');
+        expect(a.r * 2).toBe(50);
+    });
+
+    it('edits the pad without sending a button, then Done keeps it', () => {
+        const host = document.createElement('div');
+        host.style.width = '393px';
+        host.style.height = '196px';
+        document.body.appendChild(host);
+        const state = new TouchPadState();
+        const changes = [];
+        const store = memory();
+        const view = new DuoPadView(host, state, {
+            storage: store,
+            onChanged: () => changes.push(state.buttons.some((b) => b && b.pressed)),
+        });
+        view.mount();
+        const layer = host.querySelector('.duo-pad-layer');
+        layer.getBoundingClientRect = () => ({
+            width: 393,
+            height: 196,
+            left: 0,
+            top: 0,
+            right: 393,
+            bottom: 196,
+        });
+        view.relayout();
+        const layout = layoutDuoPad({ width: 393, height: 196 });
+        const a = layout.controls.find((c) => c.id === 'a');
+        const fire = (type, id, x, y) => {
+            const ev = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y });
+            Object.defineProperty(ev, 'pointerId', { value: id });
+            Object.defineProperty(ev, 'buttons', { value: type === 'pointerup' ? 0 : 1 });
+            layer.dispatchEvent(ev);
+        };
+        view.startEdit();
+        expect(host.querySelector('.duo-pad-toolbar')).toBeTruthy();
+        expect(host.querySelector('.duo-pad-done')).toBeTruthy();
+        fire('pointerdown', 1, a.cx, a.cy);
+        fire('pointermove', 1, a.cx + 30, a.cy);
+        expect(state.buttons[PAD.A].pressed).toBe(false);
+        expect(changes.every((pressed) => pressed === false)).toBe(true);
+        host.querySelector('.duo-pad-done').dispatchEvent(
+            new MouseEvent('pointerdown', { bubbles: true }),
+        );
+        expect(view.editing).toBe(false);
+        const saved = readPadStore(store);
+        expect(saved.layouts[padLayoutBucket(393, 196)].controls.a).toBeTruthy();
+        expect(saved.snap).toBe(true);
+        view.destroy();
+        host.remove();
     });
 });
 

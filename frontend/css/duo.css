@@ -90,6 +90,10 @@
     z-index: 7;
 }
 
+.duo-modes[hidden] {
+    display: none;
+}
+
 .duo-modes {
     display: flex;
     gap: 6px;
@@ -355,6 +359,19 @@
     background-size: 22px 22px;
 }
 
+.duo-pad-layer.is-editing {
+    background-image:
+        linear-gradient(rgba(255, 255, 255, 0.22) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.22) 1px, transparent 1px),
+        linear-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+    background-size:
+        40px 40px,
+        40px 40px,
+        10px 10px,
+        10px 10px;
+}
+
 .duo-pad-layer .touch-pad-btn,
 .duo-pad-layer .touch-pad-dpad-arm {
     background: transparent;
@@ -478,6 +495,83 @@
 
 .stream-canvas-area.duo-touch-target {
     cursor: crosshair;
+}
+
+.duo-pad-layer .is-selected {
+    box-shadow: 0 0 0 2px #fcee0a;
+}
+
+.duo-pad-select {
+    position: absolute;
+    border: 1px dashed rgba(252, 238, 10, 0.85);
+    border-radius: 8px;
+    pointer-events: none;
+    box-sizing: border-box;
+}
+
+.duo-pad-handle {
+    position: absolute;
+    border-radius: 50%;
+    background: #fcee0a;
+    border: 2px solid #111;
+    box-sizing: border-box;
+    z-index: 3;
+}
+
+.duo-pad-guide {
+    position: absolute;
+    background: rgba(252, 238, 10, 0.85);
+    pointer-events: none;
+    z-index: 2;
+}
+
+.duo-pad-toolbar {
+    position: relative;
+    z-index: 8;
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    margin: 4px 8px 0;
+    padding: 4px 6px;
+    border-radius: 999px;
+    background: rgba(12, 16, 22, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #fff;
+    font: 600 11px/1 inherit;
+}
+
+.duo-pad-toolbar button,
+.duo-pad-toolbar label {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    min-height: 28px;
+    padding: 0 8px;
+    border-radius: 999px;
+}
+
+.duo-pad-snap.is-on {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.duo-pad-opacity {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding-right: 2px;
+}
+
+.duo-pad-opacity input {
+    width: 52px;
+}
+
+.duo-pad-done {
+    background: #fcee0a;
+    color: #111;
 }
 
 .duo-zoom-reset {
