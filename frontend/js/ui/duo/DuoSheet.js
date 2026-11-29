@@ -41,6 +41,7 @@ const CODEC_LABEL = {
  *   onTrack: (s: {gain: number, accel: boolean}) => void,
  *   onQuality: (patch: object) => void,
  *   onCustomize?: () => void,
+ *   onShow?: (open: boolean) => void,
  * }} opts
  */
 export class DuoSheet {
@@ -48,35 +49,53 @@ export class DuoSheet {
         this._parent = parent;
         this._opts = opts;
         this._el = null;
+        this._backdrop = null;
         this._open = false;
     }
 
     mount() {
+        const backdrop = document.createElement('div');
+        backdrop.className = 'duo-sheet-backdrop';
+        backdrop.hidden = true;
+        backdrop.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this.close();
+        });
+        this._backdrop = backdrop;
         const el = document.createElement('div');
         el.className = 'duo-sheet';
         el.hidden = true;
         el.addEventListener('pointerdown', (e) => e.stopPropagation());
         el.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: false });
         this._el = el;
-        this._parent.appendChild(el);
+        this._parent.append(backdrop, el);
         this._render();
     }
 
     destroy() {
+        if (this._backdrop) this._backdrop.remove();
+        this._backdrop = null;
         if (this._el) this._el.remove();
         this._el = null;
     }
 
     toggle() {
-        this._open = !this._open;
-        if (!this._el) return;
-        if (this._open) this._render();
-        this._el.hidden = !this._open;
+        this._setOpen(!this._open);
     }
 
     close() {
-        this._open = false;
-        if (this._el) this._el.hidden = true;
+        this._setOpen(false);
+    }
+
+    _setOpen(open) {
+        const was = this._open;
+        this._open = !!open;
+        if (!this._el) return;
+        if (this._open) this._render();
+        this._el.hidden = !this._open;
+        if (this._backdrop) this._backdrop.hidden = !this._open;
+        if (was !== this._open && this._opts.onShow) this._opts.onShow(this._open);
     }
 
     _render() {

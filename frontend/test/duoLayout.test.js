@@ -181,7 +181,8 @@ describe('bottom-half Xbox pad', () => {
         expect(byId.x.cx).toBeLessThan(byId.b.cx);
         expect(byId.y.cx).toBeGreaterThan(393 * 0.55);
         expect(byId.a.r).toBeGreaterThan(byId.lt.r * 0.75);
-        expect(byId['stick-left'].radius).toBeCloseTo(byId['stick-right'].radius, 3);
+        expect(byId['stick-left'].radius).toBeGreaterThanOrEqual(byId['stick-right'].radius - 0.05);
+        expect(byId['stick-left'].radius).toBeLessThanOrEqual(byId['stick-right'].radius * 1.12);
         expect(byId['stick-left'].restX).toBeLessThan(393 * 0.45);
         expect(byId.view.pill).toBe(true);
         expect(byId.menu.pill).toBe(true);
@@ -210,6 +211,28 @@ describe('bottom-half Xbox pad', () => {
             5,
         );
         expect(Math.hypot(moved.ax, moved.ay)).toBeCloseTo(1, 5);
+    });
+
+    it('matches d-pad buttons to ABXY on a tall 720-wide pane and keeps the left stick at least as big', () => {
+        const layout = layoutDuoPad({ width: 720, height: 381 });
+        const byId = Object.fromEntries(layout.controls.map((c) => [c.id, c]));
+        expect(byId.dpad.arm).toBeGreaterThan(60);
+        expect(byId.dpad.arm).toBeCloseTo(byId.a.r * 2, 0);
+        expect(byId['stick-left'].radius).toBeGreaterThan(byId['stick-right'].radius);
+        expect(byId['stick-left'].radius).toBeLessThanOrEqual(byId['stick-right'].radius * 1.12);
+        const shapes = layout.controls.map(padShape);
+        for (const shape of shapes) {
+            const box = shapeBox(shape);
+            expect(box.x).toBeGreaterThanOrEqual(-0.01);
+            expect(box.y).toBeGreaterThanOrEqual(-0.01);
+            expect(box.x + box.w).toBeLessThanOrEqual(720.5);
+            expect(box.y + box.h).toBeLessThanOrEqual(381.5);
+        }
+        for (let i = 0; i < shapes.length; i++) {
+            for (let j = i + 1; j < shapes.length; j++) {
+                expect(shapesClear(shapes[i], shapes[j], 3)).toBe(true);
+            }
+        }
     });
 
     it('holds a stick and a face button at the same time, and feathers LT', () => {
@@ -424,6 +447,25 @@ describe('picture zoom and a dropped stream', () => {
 });
 
 describe('pad editor', () => {
+    it('keeps a saved d-pad, and an older save keeps the old button ratio', () => {
+        const base = layoutDuoPad({ width: 720, height: 424 });
+        const dpad = base.controls.find((c) => c.id === 'dpad');
+        const saved = capturePadLayout(base, 720, 424);
+        const again = applyPadLayout(base, saved, 720, 424);
+        const back = again.controls.find((c) => c.id === 'dpad');
+        expect(back.arm).toBeCloseTo(dpad.arm, 1);
+        expect(back.w).toBeCloseTo(dpad.w, 1);
+        const legacy = applyPadLayout(
+            base,
+            { controls: { dpad: { cx: dpad.cx / 720, cy: dpad.cy / 424, d: dpad.w / 720 } } },
+            720,
+            424,
+        );
+        const old = legacy.controls.find((c) => c.id === 'dpad');
+        expect(old.w).toBeCloseTo(dpad.w, 1);
+        expect(old.arm / old.w).toBeCloseTo(0.34, 2);
+    });
+
     it('snaps a centre to the grid and to the mirror of another control', () => {
         const others = [{ cx: 255, cy: 160, w: 58, h: 58 }];
         const raw = snapCenter(136, 90, { w: 58, h: 58 }, others, 393, 196);
@@ -437,17 +479,17 @@ describe('pad editor', () => {
     it('keeps a fractional layout across a small size change, and snaps a resize', () => {
         const base = layoutDuoPad({ width: 393, height: 196 });
         const store = memory();
-        const moved = moveControls(
-            base,
-            ['stick-left'],
-            12,
-            0,
-            393,
-            196,
-            false,
-        );
+        const moved = moveControls(base, ['stick-left'], 12, 0, 393, 196, false);
         const captured = capturePadLayout(moved.layout, 393, 196);
-        store.setItem('mw_duo_pad_layout', JSON.stringify({ v: 1, snap: true, opacity: 1, layouts: { [padLayoutBucket(393, 196)]: captured } }));
+        store.setItem(
+            'mw_duo_pad_layout',
+            JSON.stringify({
+                v: 1,
+                snap: true,
+                opacity: 1,
+                layouts: { [padLayoutBucket(393, 196)]: captured },
+            }),
+        );
         const again = applyPadLayout(
             layoutDuoPad({ width: 400, height: 200 }),
             readPadStore(store).layouts[padLayoutBucket(393, 196)],
@@ -558,6 +600,44 @@ describe('bottom panel', () => {
         expect(root.querySelector('.duo-kb')).toBeTruthy();
         expect(root.querySelector('.duo-clicks')).toBeNull();
         expect(pad).toBeNull();
+        panel.destroy();
+    });
+
+    it('opens the settings sheet over the pad and drops a held button', () => {
+        const pads = [];
+        const panel = new DuoPanel(root, {
+            mode: 'pad',
+            storage: memory(),
+            sendKey: () => {},
+            move: () => {},
+            button: () => {},
+            wheel: () => {},
+            abs: () => {},
+            onPad: (state) => pads.push(state),
+        });
+        panel.mount();
+        const sheet = root.querySelector('.duo-sheet');
+        const backdrop = root.querySelector('.duo-sheet-backdrop');
+        expect(sheet.hidden).toBe(true);
+        expect(backdrop.hidden).toBe(true);
+        root.querySelector('.duo-mode-gear').dispatchEvent(
+            new MouseEvent('pointerdown', { bubbles: true }),
+        );
+        expect(sheet.hidden).toBe(false);
+        expect(backdrop.hidden).toBe(false);
+        const open = pads[pads.length - 1];
+        expect(open.buttons.every((b) => !b.pressed && !(b.value > 0))).toBe(true);
+        backdrop.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }));
+        expect(sheet.hidden).toBe(true);
+        expect(backdrop.hidden).toBe(true);
+        root.querySelector('.duo-mode-gear').dispatchEvent(
+            new MouseEvent('pointerdown', { bubbles: true }),
+        );
+        expect(sheet.hidden).toBe(false);
+        root.querySelector('.duo-mode-gear').dispatchEvent(
+            new MouseEvent('pointerdown', { bubbles: true }),
+        );
+        expect(sheet.hidden).toBe(true);
         panel.destroy();
     });
 });

@@ -26,7 +26,9 @@
     top: 0;
     left: 0;
     right: auto !important;
-    z-index: 8;
+    /* Above the picture. The canvas area is its own stacking context, so the
+       input layer (z-index 50 inside it) cannot cover these buttons. */
+    z-index: 20;
     align-items: center;
     justify-content: flex-start;
     gap: 4px;
@@ -38,6 +40,12 @@
     border: none;
     pointer-events: none;
     box-sizing: border-box;
+}
+
+.stream-header .btn,
+.stream-header button,
+.stream-header a {
+    touch-action: manipulation;
 }
 
 .stream-overlay.is-duo .stream-header .btn,
@@ -59,6 +67,8 @@
     min-width: 0;
     padding-top: env(safe-area-inset-top);
     box-sizing: border-box;
+    position: relative;
+    z-index: 1;
 }
 
 /* iOS CSS-fullscreen pins the picture over the whole screen. In the split
@@ -66,7 +76,7 @@
 .stream-overlay.is-duo.stream-css-fs .stream-canvas-area {
     position: relative !important;
     inset: auto !important;
-    z-index: auto !important;
+    z-index: 1 !important;
 }
 
 .stream-overlay.is-duo .duo-panel {
@@ -77,6 +87,7 @@
 }
 
 .duo-panel {
+    position: relative;
     display: flex;
     flex-direction: column;
     background: var(--surface-1, #0a0e13);
@@ -95,6 +106,8 @@
 }
 
 .duo-modes {
+    position: relative;
+    z-index: 320;
     display: flex;
     gap: 6px;
     flex: 0 0 auto;
@@ -287,13 +300,24 @@
     cursor: pointer;
 }
 
+.duo-sheet-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 280;
+    background: rgba(0, 0, 0, 0.55);
+}
+
+.duo-sheet-backdrop[hidden] {
+    display: none;
+}
+
 .duo-sheet {
     position: absolute;
     left: 0;
     right: 0;
     bottom: 0;
-    z-index: 9;
-    max-height: calc(100% - 12px);
+    z-index: 290;
+    max-height: calc(100% - 52px);
     overflow: auto;
     display: flex;
     flex-direction: column;
@@ -340,6 +364,22 @@
 .duo-sheet-actions {
     display: flex;
     gap: 8px;
+}
+
+.duo-sheet > .duo-sheet-actions {
+    position: sticky;
+    z-index: 1;
+    background: #0c1218;
+}
+
+.duo-sheet > .duo-sheet-actions:nth-last-child(2) {
+    bottom: 52px;
+    padding-top: 8px;
+}
+
+.duo-sheet > .duo-sheet-actions:last-child {
+    bottom: 0;
+    padding-bottom: 2px;
 }
 
 .duo-sheet-actions .btn {
@@ -422,22 +462,22 @@
 
 .duo-pad-layer .touch-pad-dpad-arm.arm-up {
     left: calc(50% - var(--duo-arm, 30%) / 2);
-    top: calc(50% - var(--duo-arm, 30%) / 2 - 28%);
+    top: calc(50% - var(--duo-arm, 30%) / 2 - var(--duo-pitch, 28%));
 }
 
 .duo-pad-layer .touch-pad-dpad-arm.arm-down {
     left: calc(50% - var(--duo-arm, 30%) / 2);
-    bottom: calc(50% - var(--duo-arm, 30%) / 2 - 28%);
+    bottom: calc(50% - var(--duo-arm, 30%) / 2 - var(--duo-pitch, 28%));
 }
 
 .duo-pad-layer .touch-pad-dpad-arm.arm-left {
     top: calc(50% - var(--duo-arm, 30%) / 2);
-    left: calc(50% - var(--duo-arm, 30%) / 2 - 28%);
+    left: calc(50% - var(--duo-arm, 30%) / 2 - var(--duo-pitch, 28%));
 }
 
 .duo-pad-layer .touch-pad-dpad-arm.arm-right {
     top: calc(50% - var(--duo-arm, 30%) / 2);
-    right: calc(50% - var(--duo-arm, 30%) / 2 - 28%);
+    right: calc(50% - var(--duo-arm, 30%) / 2 - var(--duo-pitch, 28%));
 }
 
 /* The ring is the travel circle: diameter = 2 × the radius stickFromFinger

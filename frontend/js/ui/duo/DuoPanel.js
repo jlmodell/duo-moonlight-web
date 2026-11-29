@@ -112,6 +112,7 @@ export class DuoPanel {
                 if (this._sink.onQuality) this._sink.onQuality(patch);
             },
             onCustomize: () => this._customizePad(),
+            onShow: (open) => this._quiet(open),
         });
         this._sheet.mount();
         this._show(this._mode);
@@ -280,6 +281,12 @@ export class DuoPanel {
             this._padState = null;
         }
         if (this._body) this._body.replaceChildren();
+    }
+
+    /** Sheet is up. The pad and the keyboard send nothing while it is. */
+    _quiet(open) {
+        if (this._padView) this._padView.setSuspended(open);
+        if (this._keyboard) this._keyboard.setQuiet(open);
     }
 
     cancelPicture() {
