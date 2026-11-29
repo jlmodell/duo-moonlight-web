@@ -165,6 +165,7 @@ bool stdoutIsPayload(int argc, char** argv)
                                          "--new-pin",
                                          "--enable-internet",
                                          "--set-admin-password",
+                                         "--set-access-password",
                                          "--clear-admin-password",
                                          "--open-link",
                                          "--print-link",
@@ -199,9 +200,9 @@ bool isTransientCommand(const char* arg)
     // prefix would also swallow a future --status-something, so the word ends
     // there or at its '='.
     static const char* const kTransient[] = {
-        "--native-bench", "--status", "--new-pin", "--set-admin-password", "--clear-admin-password",
-        "--enable-internet", "--update-apply", "--open-on-desktop", "--owner-record",
-        "--remove-host-data",
+        "--native-bench", "--status", "--new-pin", "--set-admin-password", "--set-access-password",
+        "--clear-admin-password", "--enable-internet", "--update-apply", "--open-on-desktop",
+        "--owner-record", "--remove-host-data",
         // A script's request to the running server, and the commands that hand
         // out or open a link to it: each runs beside a server that already
         // writes moonlightweb.log, and a run of its own there read as a start.

@@ -412,6 +412,9 @@
         "namePlaceholder": "e.g. BrunoXT Chrome",
         "pinLabel": "PIN code",
         "pinPlaceholder": "--- ---",
+        "passwordSubtitle": "Enter the access password. This browser stays signed in. A one-time PIN still works in this field.",
+        "passwordLabel": "Password",
+        "passwordPlaceholder": "Access password",
         "unlock": "Unlock",
         "attemptsRemaining": "{{count}} attempt(s) remaining before lockout",
         "lockout": "Try again in {{seconds}} seconds",
@@ -1457,6 +1460,18 @@
         "keys": "Keys",
         "pad": "Pad",
         "touch": "Touch",
-        "trackpad": "Trackpad"
+        "trackpad": "Trackpad",
+        "gear": "Stream settings",
+        "settings": "Stream settings",
+        "sensitivity": "Trackpad sensitivity",
+        "accel": "Acceleration",
+        "accelHint": "A faster flick moves the pointer further",
+        "resolution": "Resolution",
+        "resolutionAuto": "Auto (top pane)",
+        "bitrateAuto": "Auto bitrate",
+        "fps": "Frame rate",
+        "fpsAuto": "Auto",
+        "apply": "Apply",
+        "close": "Close"
     }
 }

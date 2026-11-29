@@ -68,6 +68,7 @@ export class LoginView {
         // _renderHostName). Not to be confused with _machineName, this session's.
         this._hostName = '';
         this._certAuthAvailable = false; // Server has cert auth enabled
+        this._accessPassword = false; // Reusable page password, instead of a one-time PIN
         this._certMode = false; // User chose cert upload mode
         this._selectedFileName = '';
         this._localUrl = ''; // https://localhost[:port] — the host machine's way back in
@@ -113,6 +114,7 @@ export class LoginView {
             }
             this._loading = false;
             this._certAuthAvailable = status.cert_auth_enabled || false;
+            this._accessPassword = status.access_password_set === true;
             const hostName = status.display_name;
             this._hostName = typeof hostName === 'string' ? hostName.trim() : '';
             this._remaining = status.remaining !== undefined ? status.remaining : 3;
@@ -302,6 +304,7 @@ export class LoginView {
     }
 
     _renderPinForm() {
+        if (this._accessPassword) return this._renderPasswordForm();
         return `
             <div class="login-form login-form--pin">
                 ${this._sessionKeyRefused ? `<p class="login-subtitle" id="login-session-key-refused">${t('login.sessionOtherBrowser')}</p>` : ''}
@@ -348,6 +351,57 @@ export class LoginView {
                     ${this._submitting ? t('common.verifying') : t('login.unlock')}
                 </button>
             </div>
+        `;
+    }
+
+    /**
+     * A real form, with username + current-password, so iOS Keychain and other
+     * password managers can fill it. A one-time PIN still works in the same field.
+     */
+    _renderPasswordForm() {
+        return `
+            <form class="login-form login-form--pin" method="post" action="#" autocomplete="on">
+                ${this._sessionKeyRefused ? `<p class="login-subtitle" id="login-session-key-refused">${t('login.sessionOtherBrowser')}</p>` : ''}
+                <p class="login-subtitle">${t('login.passwordSubtitle')}</p>
+
+                <div class="login-field">
+                    <label class="login-label" for="login-machine-input">${t('login.nameSession')}</label>
+                    <input type="text" id="login-machine-input" name="username" class="login-input"
+                           placeholder="${this.esc(t('login.namePlaceholder'))}"
+                           value="${this.esc(this._machineName)}"
+                           maxlength="24"
+                           autocomplete="username" />
+                </div>
+
+                <div class="login-field login-field--pin">
+                    <label class="login-label" for="login-pin-input">${t('login.passwordLabel')}</label>
+                    <div class="login-pin-input-wrap">
+                        <input type="password" id="login-pin-input" name="password" class="login-pin-input"
+                               placeholder="${this.esc(t('login.passwordPlaceholder'))}"
+                               autocomplete="current-password"
+                               enterkeyhint="go"
+                               ${this._lockoutRemaining > 0 ? 'disabled' : ''} />
+                    </div>
+                </div>
+
+                ${this._renderRememberField()}
+
+                ${this._error ? `<p id="login-error" class="login-error">${this.esc(this._error)}</p>` : '<p id="login-error" class="login-error"></p>'}
+                <p id="login-remaining" class="login-remaining">${this._showRemaining() ? this.esc(t('login.attemptsRemaining', { count: this._remaining })) : ''}</p>
+                ${
+                    this._lockoutRemaining > 0
+                        ? `
+                    <div id="login-lockout" class="login-lockout">
+                        ${t('login.lockout', { seconds: `<span id="login-lockout-countdown">${this._lockoutRemaining}</span>` })}
+                    </div>
+                `
+                        : '<div id="login-lockout" class="login-lockout" style="display:none;"></div>'
+                }
+                <button type="submit" id="btn-login-unlock" class="btn btn-neutral login-submit"
+                        ${this._lockoutRemaining > 0 || this._submitting ? 'disabled' : ''}>
+                    ${this._submitting ? t('common.verifying') : t('login.unlock')}
+                </button>
+            </form>
         `;
     }
 
@@ -546,6 +600,10 @@ export class LoginView {
         const btn = this.container.querySelector('#btn-login-unlock');
 
         if (!input || !btn) return;
+        if (this._accessPassword) {
+            this._bindPasswordEvents(input, machineInput, btn);
+            return;
+        }
 
         // Right after the last digit (start when none yet): where the caret is
         // kept. Anywhere else, the next digit would land among the dashes
@@ -802,13 +860,29 @@ export class LoginView {
         }
     }
 
+    _bindPasswordEvents(input, machineInput, btn) {
+        const form = input.closest('form');
+        const enable = () => {
+            btn.disabled =
+                input.value.length === 0 || this._lockoutRemaining > 0 || this._submitting;
+        };
+        input.addEventListener('input', enable);
+        const submit = (e) => {
+            if (e) e.preventDefault();
+            if (btn.disabled || input.value.length === 0) return;
+            this._submitPin(input, machineInput, btn);
+        };
+        if (form) form.addEventListener('submit', submit);
+        enable();
+    }
+
     async _submitPin(input, machineInput, btn) {
         if (this._submitting) return;
         this._submitting = true;
         btn.disabled = true;
         btn.textContent = t('common.verifying');
 
-        const pin = input.value.replace(/\D/g, '');
+        const pin = this._accessPassword ? input.value : input.value.replace(/\D/g, '');
         const machineName = machineInput ? machineInput.value.trim() : '';
 
         try {

@@ -810,6 +810,13 @@ static int runStatusCommand(quint16 persistedHttpsPort)
     else
         out << "  Access PIN     " << pin << "   (asked once per browser)\n";
 
+    if (auth.value("access_password_set").toBool(false))
+        out << "  Access password set   (browsers stay signed in; change it with:\n"
+            << "                 moonlightweb --set-access-password)\n";
+    else
+        out << "  Access password none — set one with:  moonlightweb --set-access-password\n"
+            << "                 or keep issuing a one-time PIN with --new-pin\n";
+
     // The admin page is localhost-only, so on a headless host the LAN password is
     // the only way anyone reaches it. There is no built-in default: until one is
     // set the door is shut, and the operator has no other way to find that out.
@@ -963,6 +970,56 @@ static int runSetAdminPasswordCommand(quint16 persistedHttpsPort)
         << "  A computer on this network can now open the admin page at the server's\n"
         << "  URL and unlock it with this password. Machines that used a previous\n"
         << "  password have been signed out.\n\n";
+    out.flush();
+    return 0;
+}
+
+// `moonlightweb --set-access-password`: a reusable password for the page itself,
+// instead of a one-time PIN. The browser that checks "remember me" stays signed
+// in. The plaintext is hashed before it is stored.
+static int runSetAccessPasswordCommand(quint16 persistedHttpsPort)
+{
+    QTextStream out(stdout);
+    if (!serverRunning()) {
+        out << notRunningText(persistedHttpsPort);
+        out.flush();
+        return 1;
+    }
+
+    const QString password = readSecretFromStdin(QStringLiteral("New access password: "));
+    if (password.size() < AuthManager::MIN_ADMIN_PASSWORD_LEN) {
+        out << "Too short — the password must be at least " << AuthManager::MIN_ADMIN_PASSWORD_LEN
+            << " characters. Nothing was changed.\n";
+        out.flush();
+        return 1;
+    }
+    if (stdinIsInteractive() && readSecretFromStdin(QStringLiteral("Repeat it: ")) != password) {
+        out << "The two entries differ — nothing was changed.\n";
+        out.flush();
+        return 1;
+    }
+
+    QJsonObject body;
+    body["password"] = password;
+    const LocalReply reply = localRequest("/api/admin/access-password",
+                                          QJsonDocument(body).toJson(QJsonDocument::Compact));
+    if (!reply.ok) {
+        const QString apiError = reply.json.value("error").toString();
+        out << "Failed: "
+            << (!apiError.isEmpty()
+                    ? apiError
+                    : (reply.error.isEmpty() ? QStringLiteral("HTTP %1").arg(reply.httpStatus)
+                                             : reply.error))
+            << "\n";
+        out.flush();
+        return 1;
+    }
+
+    out << "\n  Access password set.\n"
+        << "\n"
+        << "  A browser can open the page with this password and stay signed in.\n"
+        << "  A one-time access PIN still works until it is used.\n"
+        << "  This is not the admin password, and it is not the pairing PIN.\n\n";
     out.flush();
     return 0;
 }
@@ -2441,6 +2498,11 @@ int main(int argc, char* argv[])
         "Set the password another computer on this network uses to open the admin page, then exit");
     parser.addOption(setAdminPasswordOption);
 
+    QCommandLineOption setAccessPasswordOption(
+        "set-access-password",
+        "Set the reusable password a browser uses to open the page, then exit");
+    parser.addOption(setAccessPasswordOption);
+
     QCommandLineOption clearAdminPasswordOption(
         "clear-admin-password",
         "Remove the admin password, so only this machine opens the admin page, then exit");
@@ -2804,6 +2866,8 @@ int main(int argc, char* argv[])
     if (parser.isSet(statusOption)) return runStatusCommand(targetHttpsPort());
     if (parser.isSet(newPinOption)) return runNewPinCommand(targetHttpsPort());
     if (parser.isSet(setAdminPasswordOption)) return runSetAdminPasswordCommand(targetHttpsPort());
+    if (parser.isSet(setAccessPasswordOption))
+        return runSetAccessPasswordCommand(targetHttpsPort());
     if (parser.isSet(clearAdminPasswordOption))
         return runClearAdminPasswordCommand(targetHttpsPort(), parser.isSet(yesOption));
     if (parser.isSet(enableInternetOption))

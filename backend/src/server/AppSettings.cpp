@@ -2355,6 +2355,22 @@ void AppSettings::setAdminPasswordDigest(const QString& digest)
     writeAll(obj);
 }
 
+QString AppSettings::accessPasswordDigest() const
+{
+    QJsonObject obj = readAll();
+    return obj.value("access_password").toString();
+}
+
+void AppSettings::setAccessPasswordDigest(const QString& digest)
+{
+    QJsonObject obj = readAll();
+    if (digest.isEmpty())
+        obj.remove("access_password");
+    else
+        obj["access_password"] = digest;
+    writeAll(obj);
+}
+
 bool AppSettings::remoteAdminEnabled() const
 {
     QJsonObject obj = readAll();

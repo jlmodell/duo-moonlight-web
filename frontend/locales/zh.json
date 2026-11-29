@@ -412,6 +412,9 @@
         "namePlaceholder": "例如 BrunoXT Chrome",
         "pinLabel": "PIN 码",
         "pinPlaceholder": "--- ---",
+        "passwordSubtitle": "输入访问密码。此浏览器会保持登录。一次性 PIN 仍可填在此框中。",
+        "passwordLabel": "密码",
+        "passwordPlaceholder": "访问密码",
         "unlock": "解锁",
         "attemptsRemaining": "锁定前还剩 {{count}} 次尝试",
         "lockout": "请在 {{seconds}} 秒后重试",
@@ -1457,6 +1460,18 @@
         "keys": "键盘",
         "pad": "手柄",
         "touch": "触控",
-        "trackpad": "触控板"
+        "trackpad": "触控板",
+        "gear": "串流设置",
+        "settings": "串流设置",
+        "sensitivity": "触控板灵敏度",
+        "accel": "加速",
+        "accelHint": "更快的滑动会让指针移动更远",
+        "resolution": "分辨率",
+        "resolutionAuto": "自动（上半屏）",
+        "bitrateAuto": "自动码率",
+        "fps": "帧率",
+        "fpsAuto": "自动",
+        "apply": "应用",
+        "close": "关闭"
     }
 }

@@ -412,6 +412,9 @@
         "namePlaceholder": "ex. BrunoXT Chrome",
         "pinLabel": "Code PIN",
         "pinPlaceholder": "--- ---",
+        "passwordSubtitle": "Saisissez le mot de passe d'accès. Ce navigateur reste connecté. Un code PIN à usage unique fonctionne encore dans ce champ.",
+        "passwordLabel": "Mot de passe",
+        "passwordPlaceholder": "Mot de passe d'accès",
         "unlock": "Déverrouiller",
         "attemptsRemaining": "{{count}} tentative(s) restante(s) avant blocage",
         "lockout": "Réessayez dans {{seconds}} secondes",
@@ -1457,6 +1460,18 @@
         "keys": "Clavier",
         "pad": "Manette",
         "touch": "Tactile",
-        "trackpad": "Pavé tactile"
+        "trackpad": "Pavé tactile",
+        "gear": "Réglages du flux",
+        "settings": "Réglages du flux",
+        "sensitivity": "Sensibilité du pavé",
+        "accel": "Accélération",
+        "accelHint": "Un geste plus vif déplace le pointeur plus loin",
+        "resolution": "Résolution",
+        "resolutionAuto": "Auto (panneau du haut)",
+        "bitrateAuto": "Débit automatique",
+        "fps": "Images par seconde",
+        "fpsAuto": "Auto",
+        "apply": "Appliquer",
+        "close": "Fermer"
     }
 }

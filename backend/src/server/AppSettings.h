@@ -1183,6 +1183,11 @@ public:
     /// Persist an encoded digest. An empty value falls back to the default.
     void setAdminPasswordDigest(const QString& digest);
 
+    /// Encoded digest of the reusable page-access password. Empty when unset.
+    /// The plaintext is never stored.
+    QString accessPasswordDigest() const;
+    void setAccessPasswordDigest(const QString& digest);
+
     /// Whether the LAN may unlock admin access at all. Default: true.
     bool remoteAdminEnabled() const;
 

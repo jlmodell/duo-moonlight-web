@@ -1093,6 +1093,8 @@ void run_request_guard_tests()
     CHECK(localChannelRoute("POST", "/api/settings/streaming"));
     CHECK(localChannelRoute("POST", "/api/admin/pin/generate"));
     CHECK(localChannelRoute("POST", "/api/admin/password"));
+    CHECK(localChannelRoute("POST", "/api/admin/access-password"));
+    CHECK(!localChannelRoute("GET", "/api/admin/access-password"));
     CHECK(localChannelRoute("POST", "/api/system/restart"));
     CHECK(localChannelRoute("POST", "/api/system/quit"));
     // The tray's Disconnect (issue #42), asked by the icon of a service.

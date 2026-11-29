@@ -99,6 +99,9 @@ void registerAuthStatusRoute(RestRouter& router, AuthManager& authManager, AuthS
         obj["requires_pin"] = !trustedWithoutPin;
         obj["active_sessions"] = authManager.activeSessionCount();
         obj["cert_auth_enabled"] = authManager.certAuthEnabled();
+        // Boolean only. The digest never leaves the server. The login page uses
+        // this to offer a password field a password manager can fill.
+        obj["access_password_set"] = authManager.accessPasswordSet();
         // Tells the frontend to offer the admin page behind a password prompt.
         // Mirrors exactly what /api/auth/admin-unlock will accept, so the
         // button never appears where the unlock would be refused.

@@ -217,6 +217,19 @@ public:
 
     ValidateResult validatePin(const QString& ip, const QString& pin);
 
+    /// Page access by the reusable password or, failing that, the one-time PIN.
+    /// `matchedPassword` is true when the password was what matched, so the PIN
+    /// is left for another browser. Shares the PIN's per-IP lockout.
+    ValidateResult validateAccess(const QString& ip, const QString& secret, bool* matchedPassword);
+
+    /// True when a reusable page-access password has been set.
+    bool accessPasswordSet() const;
+    /// Store a PBKDF2 digest. Rejects anything shorter than MIN_ADMIN_PASSWORD_LEN.
+    /// Does not revoke sessions that are already signed in.
+    bool setAccessPassword(const QString& password);
+    /// Forget the reusable password. One-time PINs keep working.
+    void clearAccessPassword();
+
     // ── The PIN proved without being sent (MW-PIN-v1, common/PinBinding.h) ──
     // A run is the attempt, counted when it begins, on the typed PIN's own bucket
     // and tiers: whatever its first round could reveal about the PIN is then no

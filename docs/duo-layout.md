@@ -6,15 +6,15 @@ This page is how to run **this fork** as the page an iPhone opens, with the game
 
 ## What the phone does
 
-Unfolded portrait is about 1.4:1 (the Duo's 164.6 × 117.8 mm). At that shape the stream fills the top half, letterboxed, and the bottom half is a panel that never covers the video. One tap on the panel swaps:
+Unfolded portrait is about 1.4:1 (the Duo's 164.6 × 117.8 mm). At that shape the stream fills the top pane, letterboxed, and a panel below it never covers the video. The stream buttons (keyboard, Duo, Share, Stop) sit in the top-left of the status-bar band, beside the clock, instead of a black row of their own, so the picture can use that height. The Keys / Pad / Touch switch sits inside the bottom panel, a little below the fold, and the picture keeps that extra height. One tap on the panel swaps:
 
-- **Keys** — a laptop keyboard (number row, Esc, Tab, sticky Ctrl / Win / Alt / Shift, arrows, Enter, Backspace, F-keys on Fn) and a trackpad under it. One finger moves the mouse, a tap is left click, two fingers tap for right click or drag to scroll, and a hold then a drag holds the left button. Nothing asks iOS for the system keyboard or pointer lock.
-- **Pad** — the same virtual Xbox pad MoonlightWeb already sends, fitted to the bottom half, including analog LT / RT. Several fingers work at once.
+- **Keys** — a laptop keyboard (number row, Esc, Tab, sticky Ctrl / Win / Alt / Shift, arrows, Enter, Backspace, F-keys on Fn) and a trackpad under it. One finger moves the mouse, a tap is left click, two fingers tap for right click or drag to scroll, and a hold then a drag holds the left button. Nothing asks iOS for the system keyboard or pointer lock. The trackpad starts at 2.4× the old speed.
+- **Pad** — an Xbox pad in the emulator arrangement: L2, L1 and L3 stacked on the far left, R2, R1 and R3 on the far right, and the sticks, View, Guide, Menu, ABXY and d-pad in the middle. L2 and R2 stay analog. Each stick has a ring at the real travel radius, so a full push lands on the ring edge. Clicking a stick still clicks L3 or R3, and the edge pills do too. Several fingers work at once.
 - **Touch** — the keyboard stays, and a finger on the picture is the mouse.
 
 The choice is kept in `localStorage` (`mw_duo_panel`). A **Duo** button in the stream header cycles automatic / forced on / off (`mw_duo_force`). Automatic is on only for that unfolded portrait; forced on also splits an ordinary tall phone, which is useful in a desktop emulator. Landscape always stays full screen.
 
-With **Settings → resolution → Auto**, the request is the top pane in device pixels (CSS size × `devicePixelRatio`, nearest even width and height) rather than 1080p, so Vibepollo's virtual display matches the picture.
+A gear on the mode switch opens resolution, bitrate, frame rate, codec and trackpad sensitivity. Those stream fields are the same ones the settings page stores (`mw-streaming-settings`). Auto resolution is still the top pane in device pixels (CSS size × `devicePixelRatio`, nearest even width and height) rather than 1080p, so Vibepollo's virtual display matches the picture. Sensitivity (`mw_duo_track_sens`, 0.5× to 4×, default 2.4×) and optional acceleration (`mw_duo_track_accel`) apply to the Keys trackpad and to scrolling, immediately, without a relaunch. Applying resolution, bitrate, frame rate or codec relaunches a stream that is already up.
 
 Add the page to the Home Screen. The manifest asks for fullscreen and does not lock landscape, so iOS Safari opens it as a full-screen portrait app.
 
@@ -50,11 +50,17 @@ Set the credentials the container requires (a headless server does not trust the
 
 ```sh
 sudo docker exec -it moonlightweb moonlightweb --set-admin-password
-sudo docker exec moonlightweb moonlightweb --new-pin
+sudo docker exec -it moonlightweb moonlightweb --set-access-password
 sudo docker exec moonlightweb moonlightweb --status
 ```
 
-`--status` prints the URL and the access PIN. Open `https://<tailscale-ip-or-magicdns>` (or the name `--status` prints) in Safari on the iPhone. Accept the self-signed certificate, then type the access PIN from `--new-pin`. That PIN is for the page. It is not the pairing PIN.
+`--set-admin-password` is only for the admin page. `--set-access-password` is the page itself: type it once, and the Home Screen app stays signed in (Remember me is on by default, and the session cookie lasts 90 days, refreshed while you use it). The password is stored as a PBKDF2-SHA256 digest in `settings.json` (`access_password`). It is never written in plaintext, and failed attempts share the access PIN's lockout (3 failures, then 30 seconds, then longer).
+
+The login field is a normal password field (`autocomplete="current-password"`) inside a form, with the session name as the username, so iOS Keychain can fill it. A one-time PIN from `--new-pin` still works in that same field if you need to sign in a second browser; using the PIN spends it, using the password does not.
+
+`--status` prints the URL and whether the access password is set. Open `https://<tailscale-ip-or-magicdns>` (or the name `--status` prints) in Safari on the iPhone. Accept the self-signed certificate, then type the access password. That password is for the page. It is not the pairing PIN, and it is not the admin password.
+
+`--new-pin` is still there when you want a one-time code instead. You do not need it once the access password is set.
 
 ## Pair with Vibepollo
 
@@ -85,6 +91,6 @@ sudo docker run -d --name moonlightweb \
   duo-moonlight-web
 ```
 
-Then the `native_host_enabled` edit, `--new-pin`, and the Vibepollo pairing above. An existing `mw-data` volume keeps the paired hosts and the PIN; a new volume starts from scratch.
+Then the `native_host_enabled` edit, `--set-access-password`, and the Vibepollo pairing above. An existing `mw-data` volume keeps the paired hosts; a new volume starts from scratch.
 
 `--network host` is required for discovery and for the stream's UDP. Do not publish individual ports instead unless you have already read why the image refuses to work that way in [docker/README.md](../docker/README.md).

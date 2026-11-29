@@ -12,10 +12,12 @@
 
 import { t } from '../../i18n/i18n.js';
 import { TouchPadState } from '../../stream/TouchPadState.js';
+import { DuoSheet } from './DuoSheet.js';
 import { DUO_MODES } from './duoLayout.js';
 import { DuoKeyboard } from './DuoKeyboard.js';
 import { DuoPadView } from './DuoPad.js';
-import { createAbsoluteSession, createTrackpadSession } from './duoTrackpad.js';
+import { readTrackSettings } from './duoSettings.js';
+import { createAbsoluteSession, createTrackpadSession, scalePointerDelta } from './duoTrackpad.js';
 
 const MODE_LABEL = { keys: 'duo.keys', pad: 'duo.pad', touch: 'duo.touch' };
 
@@ -30,6 +32,8 @@ const MODE_LABEL = { keys: 'duo.keys', pad: 'duo.pad', touch: 'duo.touch' };
  *   abs: (x: number, y: number) => void,
  *   onMode: (mode: string) => void,
  *   onPad: (state: import('../../stream/TouchPadState.js').TouchPadState|null) => void,
+ *   onQuality?: (patch: object) => void,
+ *   storage?: Storage|null,
  * }} sink
  */
 export class DuoPanel {
@@ -49,6 +53,11 @@ export class DuoPanel {
         this._onTrack = (e) => this._track(e);
         this._picture = null;
         this._onPicture = (e) => this._pictureEvent(e);
+        this._storage = sink.storage || null;
+        const track = readTrackSettings(this._storage);
+        this._gain = track.gain;
+        this._accel = track.accel;
+        this._sheet = null;
     }
 
     get mode() {
@@ -78,16 +87,40 @@ export class DuoPanel {
             });
             bar.appendChild(btn);
         }
+        const gear = document.createElement('button');
+        gear.type = 'button';
+        gear.className = 'duo-mode-gear';
+        gear.textContent = '⚙';
+        gear.setAttribute('aria-label', t('duo.gear'));
+        gear.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (this._sheet) this._sheet.toggle();
+        });
+        bar.appendChild(gear);
         const body = document.createElement('div');
         body.className = 'duo-body';
         el.append(bar, body);
         this._el = el;
         this._body = body;
         this._parent.appendChild(el);
+        this._sheet = new DuoSheet(el, {
+            storage: this._storage,
+            onTrack: (next) => {
+                this._gain = next.gain;
+                this._accel = next.accel;
+            },
+            onQuality: (patch) => {
+                if (this._sink.onQuality) this._sink.onQuality(patch);
+            },
+        });
+        this._sheet.mount();
         this._show(this._mode);
     }
 
     destroy() {
+        if (this._sheet) this._sheet.destroy();
+        this._sheet = null;
         this._clearBody();
         this._unbindPicture();
         if (this._el) this._el.remove();
@@ -133,6 +166,7 @@ export class DuoPanel {
             btn.setAttribute('aria-selected', on ? 'true' : 'false');
         }
         this._el.dataset.mode = this._mode;
+        this._el.classList.toggle('is-pad', this._mode === 'pad');
     }
 
     _showKeys(withTrackpad) {
@@ -257,10 +291,15 @@ export class DuoPanel {
 
     _apply(actions, e) {
         for (const a of actions) {
-            if (a.type === 'move') this._sink.move(a.dx, a.dy);
-            else if (a.type === 'button') this._sink.button(a.button, a.down);
+            if (a.type === 'move') {
+                const s = scalePointerDelta(a.dx, a.dy, this._gain, this._accel);
+                this._sink.move(s.dx, s.dy);
+            } else if (a.type === 'button') this._sink.button(a.button, a.down);
             else if (a.type === 'abs') this._sink.abs(a.x, a.y);
-            else if (a.type === 'scroll') this._scroll(a.dx, a.dy);
+            else if (a.type === 'scroll') {
+                const s = scalePointerDelta(a.dx, a.dy, this._gain, this._accel);
+                this._scroll(s.dx, s.dy);
+            }
         }
         void e;
     }
