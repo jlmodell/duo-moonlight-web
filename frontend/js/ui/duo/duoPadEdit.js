@@ -117,6 +117,15 @@ export function capturePadLayout(layout, width, height) {
         const box = controlBox(c);
         if (c.pill) {
             controls[c.id] = { cx: box.cx / w, cy: box.cy / h, w: box.w / w, h: box.h / h };
+        } else if (c.kind === 'dpad') {
+            // `arm` is the button diameter over the ring diameter. Saves from
+            // before that field keep the old 0.34 ratio (arm was 0.68 × radius).
+            controls[c.id] = {
+                cx: box.cx / w,
+                cy: box.cy / h,
+                d: box.w / w,
+                arm: box.w > 0 ? (c.arm || 0) / box.w : 0.34,
+            };
         } else {
             controls[c.id] = { cx: box.cx / w, cy: box.cy / h, d: box.w / w };
         }
@@ -161,7 +170,7 @@ function placeFromFraction(c, o, width, height) {
     }
     if (c.kind === 'dpad') {
         const d = Number(o.d) * width;
-        const scale = c.w > 0 ? d / c.w : 1;
+        const armRatio = Number.isFinite(Number(o.arm)) ? Number(o.arm) : 0.34;
         return {
             ...c,
             cx,
@@ -170,8 +179,8 @@ function placeFromFraction(c, o, width, height) {
             y: cy - d / 2,
             w: d,
             h: d,
-            reach: (c.reach || c.w / 2) * scale,
-            arm: (c.arm || 0) * scale,
+            reach: d / 2,
+            arm: d * armRatio,
         };
     }
     const r = (Number(o.d) * width) / 2;

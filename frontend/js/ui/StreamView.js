@@ -2808,6 +2808,7 @@ export class StreamView {
         if (header) {
             // Insert before the quit button (first child)
             header.insertBefore(this._mobileFsBtn, header.firstChild);
+            this._isolateHeaderTaps(header);
         }
         this._buildVolumeControl(header);
         // Initial state: desktop = visible, mobile = landscape only
@@ -15135,6 +15136,31 @@ export class StreamView {
         this.canvas = el;
         this._invalidateMediaRect();
         console.log('[MW-ULTRA] the player presents on the page (' + presentMode() + ')');
+    }
+
+    /**
+     * Header buttons sit on top of the picture. Stop the touch here so the
+     * stream's touchstart never preventDefault's it — iOS would then drop
+     * the click, and Duo, the keyboard, Share and Stop would not register.
+     * @param {HTMLElement} header
+     */
+    _isolateHeaderTaps(header) {
+        if (!header || header.dataset.headerHits) return;
+        header.dataset.headerHits = '1';
+        const stop = (e) => {
+            e.stopPropagation();
+        };
+        for (const type of [
+            'touchstart',
+            'touchmove',
+            'touchend',
+            'touchcancel',
+            'pointerdown',
+            'pointerup',
+            'pointercancel',
+        ]) {
+            header.addEventListener(type, stop);
+        }
     }
 
     /** Split layout for an unfolded Duo. Idempotent. */

@@ -34,6 +34,7 @@ export class DuoKeyboard {
         this._mods = { shift: 'off', ctrl: 'off', alt: 'off', meta: 'off' };
         this._fnState = 'off';
         this._fn = false;
+        this._quiet = false;
         this._downAt = {};
         this._latchAt = {};
         this._repeats = new Map();
@@ -144,10 +145,22 @@ export class DuoKeyboard {
         this._syncModClasses();
     }
 
+    /** Settings sheet is open. A finger already down stops moving the cursor. */
+    setQuiet(on) {
+        this._quiet = !!on;
+        if (!on || !this._session) return;
+        const actions = this._session.cancel() || [];
+        if (this._root) this._root.classList.remove('is-tracking');
+        const rest = actions.filter((a) => a.type !== 'tap' && a.type !== 'tracking');
+        if (rest.length && this._onGesture) this._onGesture(rest);
+        this._releaseEverything();
+    }
+
     _surface(e) {
         if (!this._session || !this._root) return;
         e.preventDefault();
         e.stopPropagation();
+        if (this._quiet) return;
         let actions = [];
         if (e.type === 'pointerdown') {
             const btn = e.target.closest ? e.target.closest('button') : null;
@@ -183,6 +196,11 @@ export class DuoKeyboard {
     }
 
     _pointer(e) {
+        if (this._quiet) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+        }
         const btn = e.target.closest ? e.target.closest('button') : null;
         if (!btn || !this._root || !this._root.contains(btn)) return;
         e.preventDefault();

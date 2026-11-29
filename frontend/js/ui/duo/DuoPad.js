@@ -159,6 +159,7 @@ export class DuoPadView {
         this._size = null;
         this._bucket = '';
         this._editing = false;
+        this._suspended = false;
         this._selected = null;
         this._snap = true;
         this._opacity = 1;
@@ -218,6 +219,19 @@ export class DuoPadView {
         else this._input.setLayout(this._layout);
         this._applyOpacity();
         this._draw(this._layout);
+    }
+
+    /** Settings sheet is open. Drop whatever is held so the host sees nothing. */
+    setSuspended(on) {
+        this._suspended = !!on;
+        if (!on) return;
+        this._clearHold();
+        if (this._input) this._input.cancel();
+        if (this._state) {
+            this._state.releaseAll();
+            if (this._onChanged) this._onChanged();
+        }
+        this._render();
     }
 
     /** Gear menu, or a long press on empty pad. Nothing reaches the host. */
@@ -337,7 +351,11 @@ export class DuoPadView {
         el.className = 'touch-pad-dpad';
         el.dataset.control = c.id;
         place(el, c.x, c.y, c.w, c.h);
-        if (c.arm && c.w) el.style.setProperty('--duo-arm', (c.arm / c.w) * 100 + '%');
+        if (c.arm && c.w) {
+            el.style.setProperty('--duo-arm', (c.arm / c.w) * 100 + '%');
+            const pitch = (c.arm + 3) / Math.SQRT2;
+            el.style.setProperty('--duo-pitch', (pitch / c.w) * 100 + '%');
+        }
         for (const [name, arrow] of [
             ['up', '▲'],
             ['down', '▼'],
@@ -431,6 +449,10 @@ export class DuoPadView {
             } catch (err) {
                 /* already captured */
             }
+        }
+        if (this._suspended) {
+            if (e.type !== 'pointermove' && this._input) this._input.up(e.pointerId);
+            return;
         }
         if (this._editing) {
             this._editPointer(e, x, y);

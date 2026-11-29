@@ -335,8 +335,11 @@ export function duoPadIds() {
  * Top row: LT, LB, then View / Guide / Menu in the gap, then RB, RT. The
  * outer pair are the analog triggers and the inner pair the bumpers.
  * Middle: the left stick (full travel ring) on the left, the same size as the
- * right stick, and ABXY on the right at about the shoulder-button size.
+ * right stick or a little larger, and ABXY on the right at about the
+ * shoulder-button size.
  * Bottom: L3, the d-pad at 35% of the width, the right stick at 65%, R3.
+ * Each d-pad direction is a circle the same size as one ABXY button, in the
+ * same diamond, and shrinks only when that diamond would leave the pane.
  * That swap — stick above, d-pad below it and offset toward centre — is the
  * Xbox arrangement. Every stick `radius` is the travel radius
  * `stickFromFinger` uses, and the ring is drawn at that radius.
@@ -371,23 +374,64 @@ function diamondClears(cx, cy, face, pitch, obstacles, margin, width, height) {
     return true;
 }
 
+/**
+ * Four circles the same size as one ABXY button, packed as that diamond
+ * inside the dashed ring. `room` is the largest ring radius the bottom row
+ * can hold. The buttons shrink together when the diamond does not fit.
+ * @param {number} faceR
+ * @param {number} room
+ */
+function fitDpadDiamond(faceR, room) {
+    const solve = (r) => {
+        const pitch = (r * 2 + 3) / Math.SQRT2;
+        return { pitch, need: pitch + r + 4 };
+    };
+    let armR = faceR;
+    let fit = solve(armR);
+    while (fit.need > room + 0.75 && armR > 8) {
+        armR *= 0.97;
+        fit = solve(armR);
+    }
+    if (fit.need > room) {
+        const k = 2 / Math.SQRT2 + 1;
+        armR = Math.max(6, (room - 4 - 3 / Math.SQRT2) / k);
+        fit = solve(armR);
+    }
+    return { arm: armR * 2, ring: Math.max(14, Math.min(room, fit.need)) };
+}
+
+/** Largest d-pad button radius whose diamond still fits in `room`. */
+function maxDpadButtonR(room) {
+    const k = 2 / Math.SQRT2 + 1;
+    return Math.max(6, (room - 4 - 3 / Math.SQRT2) / k);
+}
+
 export function layoutDuoPad({ width, height }) {
     const w = Math.max(1, width);
     const h = Math.max(1, height);
     const margin = 3;
     const gap = 4;
     const usableH = Math.max(48, h - margin * 2 - gap * 2);
-    const topH = usableH * 0.3;
-    const midH = usableH * 0.38;
-    const botH = usableH - topH - midH;
 
-    let btn = Math.min(70, w * 0.168, topH);
+    let btn = Math.min(70, w * 0.168);
     let pillH = Math.min(btn * 0.58, 30);
     let pillW = pillH * 1.7;
     let guideR = pillH * 0.58;
     let clusterW = pillW * 2 + guideR * 2 + gap * 2;
     const shoulderBudget = w - margin * 2 - gap * 4 - clusterW;
     btn = Math.min(btn, Math.max(26, shoulderBudget / 4));
+
+    // On a short pane the top band stays 30%. On a tall one the shoulders
+    // don't need that much, and the spare height goes to the d-pad.
+    let topH = usableH * 0.3;
+    let midH = usableH * 0.38;
+    let botH = usableH - topH - midH;
+    if (topH > btn + 16) {
+        topH = btn + 16;
+        const rest = usableH - topH;
+        midH = rest * 0.4;
+        botH = rest - midH;
+    }
 
     const l3R = Math.min(btn * 0.46, botH / 2);
     const l3Cx = margin + l3R;
@@ -404,9 +448,10 @@ export function layoutDuoPad({ width, height }) {
     }
     dpadR = Math.max(14, dpadR);
     rightR = Math.max(14, rightR);
-    // Same travel ring and nub as the right stick. The nub is a fraction of
-    // the ring, so one radius sets both.
-    const stickR = rightR;
+    // A stick as tall as the whole bottom band crowds out the d-pad diamond
+    // and the left stick above it. Cap it so both still fit.
+    const stickCap = Math.min(botH / 2, midH * 0.46);
+    rightR = Math.min(rightR, Math.max(28, stickCap));
 
     const topCy = margin + topH / 2;
     const ltCx = margin + btn / 2;
@@ -448,7 +493,11 @@ export function layoutDuoPad({ width, height }) {
         { x: viewCx - pillW / 2, y: topCy - pillH / 2, w: pillW, h: pillH },
         { x: menuCx - pillW / 2, y: topCy - pillH / 2, w: pillW, h: pillH },
     ];
+    // Match the d-pad when the bottom row can hold nearly a shoulder-sized
+    // diamond. A short pane cannot, and ABXY stays at the shoulder size.
+    const dpadCap = maxDpadButtonR(dpadR);
     let face = btn / 2;
+    if (dpadCap < face && dpadCap >= face * 0.85) face = dpadCap;
     let pitch = (face * 2 + 3) / Math.SQRT2;
     let faceCx = w * 0.78;
     let faceCy = midCy;
@@ -488,10 +537,53 @@ export function layoutDuoPad({ width, height }) {
     }
     const halfSpan = pitch + face;
 
-    // Centered in the middle-left area that remains beside that diamond.
+    // D-pad buttons match ABXY. The dashed ring hugs that diamond and stays
+    // inside the bottom-row slot reserved above (dpadR).
+    const dpadFit = fitDpadDiamond(face, dpadR);
+    const dpadRing = dpadFit.ring;
+    const dpadArm = dpadFit.arm;
+
+    // A little larger than the right stick when the middle-left area allows,
+    // so the stick and the d-pad balance ABXY and the right stick.
     const areaRight = Math.min(w * 0.5, faceCx - halfSpan - gap);
+    const stickBlocks = [
+        { cx: dpadCx, cy: botCy, r: dpadRing },
+        { cx: rightCx, cy: botCy, r: rightR },
+        { cx: l3Cx, cy: botCy, r: l3R },
+        { cx: r3Cx, cy: botCy, r: l3R },
+        { cx: ltCx, cy: topCy, r: btn / 2 },
+        { cx: lbCx, cy: topCy, r: btn / 2 },
+        { cx: rbCx, cy: topCy, r: btn / 2 },
+        { cx: rtCx, cy: topCy, r: btn / 2 },
+        { cx: guideCx, cy: topCy, r: guideR },
+        { cx: faceCx, cy: faceCy - pitch, r: face },
+        { cx: faceCx, cy: faceCy + pitch, r: face },
+        { cx: faceCx - pitch, cy: faceCy, r: face },
+        { cx: faceCx + pitch, cy: faceCy, r: face },
+    ];
+    let stickR = rightR * 1.1;
     let stickCx = (margin + areaRight) / 2;
-    stickCx = Math.max(margin + stickR, Math.min(stickCx, areaRight - stickR));
+    const placeStick = (r) =>
+        Math.max(margin + r, Math.min((margin + areaRight) / 2, areaRight - r));
+    const stickClears = (cx, r) => {
+        if (cx - r < margin || midCy - r < margin) return false;
+        if (cx + r > w - margin || midCy + r > h - margin) return false;
+        for (const o of stickBlocks) {
+            if (Math.hypot(cx - o.cx, midCy - o.cy) < r + o.r + gap - 0.01) return false;
+        }
+        return true;
+    };
+    stickCx = placeStick(stickR);
+    while (stickR > rightR + 0.05 && !stickClears(stickCx, stickR)) {
+        stickR = Math.max(rightR, stickR * 0.98);
+        stickCx = placeStick(stickR);
+    }
+    if (!stickClears(stickCx, stickR)) {
+        while (stickR > 14 && !stickClears(stickCx, stickR)) {
+            stickR *= 0.98;
+            stickCx = placeStick(stickR);
+        }
+    }
 
     /** @type {Array<any>} */
     const controls = [];
@@ -563,16 +655,15 @@ export function layoutDuoPad({ width, height }) {
     controls.push({
         id: 'dpad',
         kind: 'dpad',
-        x: dpadCx - dpadR,
-        y: botCy - dpadR,
-        w: dpadR * 2,
-        h: dpadR * 2,
+        x: dpadCx - dpadRing,
+        y: botCy - dpadRing,
+        w: dpadRing * 2,
+        h: dpadRing * 2,
         cx: dpadCx,
         cy: botCy,
-        reach: dpadR,
-        // Circles inside the dashed ring. Independent of ABXY, which is now
-        // the size of a shoulder button and would not fit in here.
-        arm: dpadR * 0.68,
+        reach: dpadRing,
+        // Same diameter as one ABXY circle, in the same diamond.
+        arm: dpadArm,
     });
     circle('l3', l3Cx, botCy, l3R, PAD.L3);
     circle('r3', r3Cx, botCy, l3R, PAD.R3);
