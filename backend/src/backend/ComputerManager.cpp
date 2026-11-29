@@ -2162,12 +2162,11 @@ void ComputerManager::onPairCheckFinished()
 
     if (reply->error() == QNetworkReply::NoError) {
         QString xml = QString::fromUtf8(reply->readAll());
-        try {
-            NvHTTP::verifyResponseStatus(xml);
-        } catch (const std::exception&) {
-            // 401 → pairing genuinely lost
-            pairLost = true;
-        }
+        // Only the host's own "PIN is not entered" / unpaired 401 forgets the
+        // certificate. A truncated body, a 503 while Sunshine is busy tearing
+        // a stream down, or any other non-200 status is a blip: the pairing
+        // stays, and the next launch still works.
+        if (NvHTTP::reportsUnpaired(xml)) pairLost = true;
     }
     // Network errors (timeout, connection refused) → don't touch pairState
 

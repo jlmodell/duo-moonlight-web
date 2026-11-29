@@ -554,6 +554,25 @@ void StreamSession::onLaunchResult(bool ok, const BackendError& err, const Media
         // and Sunshine's encoder probe fails. On macOS it can also be a missing
         // Screen Recording permission. Surface a clear, actionable message
         // instead of the opaque "502 Launch error: HTTP 503".
+        // Sunshine's 401 status_message is "PIN is not entered". A stream that
+        // died on a network cut, or a phone that was backgrounded, gets that
+        // answer on the next launch even though this browser is still paired —
+        // the launch after it succeeds. Don't tell the viewer to pair, and
+        // don't clear the certificate. The pair check is what forgets a
+        // pairing the host has actually revoked.
+        if (refusal.kind == BackendError::NotPaired && m_Host &&
+            m_Host->pairState == NvComputer::PS_PAIRED && !m_Host->serverCertPem.isEmpty()) {
+            QJsonObject errObj;
+            errObj["status"] = QStringLiteral("error");
+            errObj["code"] = QStringLiteral("connection_lost");
+            errObj["message"] = QStringLiteral("Connection lost");
+            errObj["error"] = QStringLiteral("Connection lost");
+            m_Respond(HttpResponse::json(errObj, 409));
+            emit sessionFailed(QStringLiteral("connection lost"));
+            deleteLater();
+            return;
+        }
+
         if (refusal.httpStatus == 503 || refusal.message.contains(QStringLiteral("503"))) {
             // Machine-readable `code` lets the frontend show an explicit dialog
             // instead of a plain toast. `local_host` + `local_os` tell it whose

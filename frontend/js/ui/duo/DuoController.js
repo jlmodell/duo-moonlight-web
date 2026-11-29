@@ -22,6 +22,7 @@ import {
     writeDuoMode,
 } from './duoLayout.js';
 import { DuoPanel } from './DuoPanel.js';
+import { createPictureZoom, panToFollow } from './duoZoom.js';
 
 /**
  * @param {import('../StreamView.js').StreamView} view
@@ -37,6 +38,10 @@ export class DuoController {
         this._timer = null;
         this._ready = false;
         this._onResize = () => this._schedule();
+        this._zoom = null;
+        this._zoomReset = null;
+        this._cursor = null;
+        this._onZoomPointer = (e) => this._zoomPointer(e);
     }
 
     mount() {
@@ -66,6 +71,7 @@ export class DuoController {
         window.removeEventListener('orientationchange', this._onResize);
         if (window.visualViewport)
             window.visualViewport.removeEventListener('resize', this._onResize);
+        this._unbindZoom();
         this._detachPad();
         if (this._panel) this._panel.destroy();
         this._panel = null;
@@ -157,6 +163,7 @@ export class DuoController {
             move: (dx, dy) => {
                 if (typeof this.view._sendRelativeMouse === 'function')
                     this.view._sendRelativeMouse(dx, dy);
+                this._follow(dx, dy);
             },
             button: (button, down) => {
                 if (typeof this.view._sendMouseButton === 'function')
@@ -169,6 +176,9 @@ export class DuoController {
                 if (dx) send.call(this.view.webrtc, { type: 'mousehwheel', delta: -dx });
             },
             abs: (x, y) => {
+                // _sendAbsTouch reads _mediaRect(), and that rect is the
+                // transformed picture, so a tap while zoomed hits the host
+                // pixel under the finger.
                 if (typeof this.view._sendAbsTouch === 'function') this.view._sendAbsTouch(x, y);
             },
             onMode: (mode) => {
@@ -184,10 +194,12 @@ export class DuoController {
         });
         this._panel.mount();
         this._panel.bindPicture(this.view.inputEl || this.view.canvasArea);
+        this._bindZoom();
         if (typeof this.view._syncTouchPad === 'function') this.view._syncTouchPad();
     }
 
     _removePanel() {
+        this._unbindZoom();
         this._detachPad();
         if (this._panel) this._panel.destroy();
         this._panel = null;
@@ -218,6 +230,119 @@ export class DuoController {
         const gm = this.view._gamepadManager;
         if (gm) gm.detachVirtual();
         this._attached = false;
+    }
+
+    _bindZoom() {
+        const area = this.view.canvasArea;
+        if (!area || this._zoom) return;
+        this._zoom = createPictureZoom({ max: 4 });
+        this._cursor = null;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'duo-zoom-reset';
+        btn.hidden = true;
+        btn.setAttribute('aria-label', t('duo.zoomReset'));
+        btn.textContent = t('duo.zoomReset');
+        btn.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this._zoom.reset();
+            this._applyZoomState();
+        });
+        area.appendChild(btn);
+        this._zoomReset = btn;
+        for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) {
+            area.addEventListener(type, this._onZoomPointer, true);
+        }
+    }
+
+    _unbindZoom() {
+        const area = this.view && this.view.canvasArea;
+        if (area) {
+            for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) {
+                area.removeEventListener(type, this._onZoomPointer, true);
+            }
+        }
+        if (this._zoomReset) this._zoomReset.remove();
+        this._zoomReset = null;
+        this._zoom = null;
+        this._cursor = null;
+        const view = this.view;
+        if (view && view._zoom && view._zoom !== 1) {
+            view._zoom = 1;
+            view._panX = 0;
+            view._panY = 0;
+            if (typeof view._applyZoomTransform === 'function') view._applyZoomTransform();
+        }
+    }
+
+    _zoomPointer(e) {
+        if (!this._zoom) return;
+        const target = e.target;
+        if (target && target.closest && target.closest('button, .duo-panel, .stream-header'))
+            return;
+        if (e.type === 'pointerdown') {
+            if (this._zoom.down(e.pointerId, e.clientX, e.clientY)) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (this._panel && typeof this._panel.cancelPicture === 'function')
+                    this._panel.cancelPicture();
+            }
+            return;
+        }
+        if (e.type === 'pointermove') {
+            if (
+                this._zoom.fingerCount() >= 2 &&
+                this._zoom.move(e.pointerId, e.clientX, e.clientY)
+            ) {
+                e.preventDefault();
+                e.stopPropagation();
+                this._applyZoomState();
+            }
+            return;
+        }
+        const reset = e.type === 'pointerup' && this._zoom.up(e.pointerId);
+        if (reset) this._applyZoomState();
+    }
+
+    _applyZoomState() {
+        const view = this.view;
+        if (!view || !this._zoom) return;
+        const s = this._zoom.state;
+        view._zoom = s.zoom;
+        view._panX = s.panX;
+        view._panY = s.panY;
+        if (typeof view._applyZoomTransform === 'function') view._applyZoomTransform();
+        if (this._zoomReset) this._zoomReset.hidden = !(s.zoom > 1.01);
+    }
+
+    _follow(dx, dy) {
+        const view = this.view;
+        if (!view || !(view._zoom > 1) || typeof view._applyZoomTransform !== 'function') return;
+        const parsed = /^(\d+)[×x](\d+)/.exec(String(view._resolution || ''));
+        const frameW =
+            (typeof view._pictureWidth === 'function' && view._pictureWidth()) ||
+            (parsed ? parseInt(parsed[1], 10) : 1920);
+        const frameH = parsed ? parseInt(parsed[2], 10) : 1080;
+        if (!(frameW > 0) || !(frameH > 0)) return;
+        if (!this._cursor) this._cursor = { x: frameW / 2, y: frameH / 2 };
+        this._cursor.x = Math.min(frameW, Math.max(0, this._cursor.x + dx));
+        this._cursor.y = Math.min(frameH, Math.max(0, this._cursor.y + dy));
+        const box = view.canvasArea && view.canvasArea.getBoundingClientRect();
+        if (!box) return;
+        const pan = panToFollow(
+            this._cursor,
+            frameW,
+            frameH,
+            box.width,
+            box.height,
+            view._zoom,
+            view._panX || 0,
+            view._panY || 0,
+        );
+        view._panX = pan.panX;
+        view._panY = pan.panY;
+        view._applyZoomTransform();
     }
 }
 

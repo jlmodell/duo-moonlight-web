@@ -173,6 +173,7 @@ import {
     settledStreamState,
     shouldRelaunchAfterCrash,
 } from './stream/CrashRelaunch.js';
+import { isStreamDropError } from './stream/ConnectionLost.js';
 import { GuestLadder } from './stream/GuestLadder.js';
 import * as iosAudioUnlock from './audio/iosAudioUnlock.js';
 import { init as i18nInit, applyDOM, t } from './i18n/i18n.js';
@@ -2507,7 +2508,11 @@ export const MoonlightApp = {
             document.addEventListener(
                 type,
                 (e) => {
-                    if (!onStreamSurface(e.target)) e.preventDefault();
+                    // Always. Leaving the stream surface out let iOS zoom the
+                    // page while a pinch was meant for the picture. The Mac
+                    // pinch-to-host path listens for the same events and still
+                    // receives them; preventDefault only stops the page zoom.
+                    e.preventDefault();
                 },
                 { passive: false, capture: true },
             );
@@ -2518,7 +2523,7 @@ export const MoonlightApp = {
         document.addEventListener(
             'touchmove',
             (e) => {
-                if (e.scale !== undefined && e.scale !== 1 && !onStreamSurface(e.target)) {
+                if (e.scale !== undefined && e.scale !== 1) {
                     e.preventDefault();
                 }
             },
@@ -2666,6 +2671,7 @@ export const MoonlightApp = {
     // =========================================================================
 
     async launchApp(host, app, codecOverride, hdrOverride, opts) {
+        this._interruptAuto = false;
         // Counted for a link straight to one app, which tells from it whether its
         // card's press reached a launch (_serveAppLink).
         this._launchCalls = (this._launchCalls || 0) + 1;
@@ -3407,6 +3413,12 @@ export const MoonlightApp = {
             }
             // Distinguish a client-side timeout (backend hung/crashed) from a
             // regular failure so the user gets a clear, actionable message.
+            if (isStreamDropError(err, host)) {
+                if (this.hostListView) this.hostListView.clearLaunching();
+                this._showConnectionLostDialog();
+                this.transition('app_list');
+                return;
+            }
             const msg =
                 err && (err.aborted || err.message === 'server_timeout')
                     ? t('launch.timeout')
@@ -4872,6 +4884,16 @@ export const MoonlightApp = {
         if (this._relaunching || !shouldRelaunchAfterCrash(state, this._crashRelaunches, now)) {
             if (state === 'crashed')
                 console.warn('[MW] The stream worker crashed again — ending the stream');
+            // A picture that was up, and the host did not end it: one automatic
+            // reconnect, then a Connection lost button. Never the pairing text.
+            if (
+                (state === 'unknown' || state === 'live') &&
+                sv._firstFrameRendered &&
+                !this._relaunching
+            ) {
+                this._onStreamInterrupted(sv);
+                return;
+            }
             sv._linkLostDefault();
             return;
         }
@@ -4886,6 +4908,58 @@ export const MoonlightApp = {
             console.warn('[MW] The stream worker on the host crashed — starting the stream again');
         }
         this._relaunchTransport(this._transportIndex || 0);
+    },
+
+    /**
+     * The live picture dropped and the host did not say the app ended.
+     * Reconnect once. The next drop, or a failed reconnect, offers a button.
+     */
+    _onStreamInterrupted(sv) {
+        if (!sv || sv !== this.streamView) return;
+        if (this._interruptAuto || !this._lastStreamHost || !this._lastStreamApp || !sv.streamId) {
+            this._presentConnectionLost();
+            return;
+        }
+        this._interruptAuto = true;
+        console.warn('[MW] Connection lost — reconnecting once');
+        this._reconnectOf = sv.streamId;
+        this._relaunchTransport(this._transportIndex || 0);
+    },
+
+    _presentConnectionLost() {
+        this._reconnectOf = null;
+        this._hideRelaunchLoader();
+        const sv = this.streamView;
+        if (sv && !sv._quitting && !sv._manualQuitting) sv.quit({ silent: true }).catch(() => {});
+        else if (!sv) this._onStreamingQuit();
+        this._showConnectionLostDialog();
+    },
+
+    _showConnectionLostDialog() {
+        if (document.getElementById('mw-connection-lost')) return;
+        const el = document.createElement('div');
+        el.id = 'mw-connection-lost';
+        el.className = 'mw-connection-lost';
+        const card = document.createElement('div');
+        card.className = 'mw-connection-lost-card';
+        card.setAttribute('role', 'alertdialog');
+        const title = document.createElement('p');
+        title.id = 'mw-connection-lost-title';
+        title.textContent = t('stream.connectionLost');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-primary';
+        btn.textContent = t('stream.reconnect');
+        btn.addEventListener('click', () => {
+            el.remove();
+            this._interruptAuto = false;
+            const host = this._lastStreamHost;
+            const app = this._lastStreamApp;
+            if (host && app) this.launchApp(host, app);
+        });
+        card.append(title, btn);
+        el.appendChild(card);
+        document.body.appendChild(el);
     },
 
     /**
@@ -4960,6 +5034,12 @@ export const MoonlightApp = {
         // Back after a worker crash, and the host refused: that stream is not
         // this page's to take back any more (another device streams the host
         // since). It ends as it would have without the restart.
+        if (reason === 'connection_lost') {
+            console.warn('[MW] Connection lost');
+            this._presentConnectionLost();
+            return;
+        }
+
         if (reason === 'reconnect_refused') {
             console.warn('[MW] The host refused the restart after a crash — ending the stream');
             Toast.error(t('stream.streamDisconnected'));
@@ -5439,6 +5519,7 @@ export const MoonlightApp = {
                 }
                 return null;
             }
+            if (result.status !== 'streaming' && this._interruptAuto) return 'connection_lost';
             if (result.status === 'streaming') {
                 // The host answered: whatever refused the previous launch is
                 // over, so a later one earns its retry again. (Loop-safe — this
@@ -5475,6 +5556,7 @@ export const MoonlightApp = {
             // Refused for this browser's key: the launch ends, as a refused
             // binding does, and a PIN mends it.
             if (isLaunchKeyRefusal(err)) return KEY_REFUSED;
+            if (this._interruptAuto || isStreamDropError(err, host)) return 'connection_lost';
             // The host never gave us a session — a timeout, a 502, a Sunshine
             // refusal. That is a verdict on the HOST, not on this transport, so
             // it must not be charged to the chain (see _onTransportFailed).
@@ -5506,6 +5588,7 @@ export const MoonlightApp = {
         }, 15000);
         sv.onFirstFrame = () => {
             clearTimeout(failsafe);
+            this._interruptAuto = false;
             this._hideRelaunchLoader();
         };
     },

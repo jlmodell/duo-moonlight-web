@@ -13,6 +13,7 @@
 
 import { t } from '../../i18n/i18n.js';
 import { MOD_VK, keyboardRows, modFlags, releaseLatched, stepModifier } from './duoKeys.js';
+import { createTrackpadSession } from './duoTrackpad.js';
 
 const HOLD_MS = 280;
 const REPEAT_DELAY = 400;
@@ -22,11 +23,14 @@ const DOUBLE_TAP_MS = 320;
 /**
  * @param {HTMLElement} parent
  * @param {(msg: object) => void} send keydown / keyup messages for StreamView
+ * @param {(actions: Array<object>) => void} [onGesture] when set, the key grid
+ *        is the trackpad: a quick tap types, a move or a hold does not
  */
 export class DuoKeyboard {
-    constructor(parent, send) {
+    constructor(parent, send, onGesture) {
         this._parent = parent;
         this._send = send;
+        this._onGesture = typeof onGesture === 'function' ? onGesture : null;
         this._mods = { shift: 'off', ctrl: 'off', alt: 'off', meta: 'off' };
         this._fnState = 'off';
         this._fn = false;
@@ -35,7 +39,10 @@ export class DuoKeyboard {
         this._repeats = new Map();
         this._root = null;
         this._track = null;
+        this._session = null;
+        this._downBtn = null;
         this._onPointer = (e) => this._pointer(e);
+        this._onSurface = (e) => this._surface(e);
     }
 
     mount(trackpad) {
@@ -44,10 +51,18 @@ export class DuoKeyboard {
         this._root = root;
         this._paint();
         this._parent.appendChild(root);
-        root.addEventListener('pointerdown', this._onPointer);
-        root.addEventListener('pointerup', this._onPointer);
-        root.addEventListener('pointercancel', this._onPointer);
-        root.addEventListener('lostpointercapture', this._onPointer);
+        if (this._onGesture) {
+            this._session = createTrackpadSession({ tapSlop: 10, holdMs: 380 });
+            root.addEventListener('pointerdown', this._onSurface);
+            root.addEventListener('pointermove', this._onSurface);
+            root.addEventListener('pointerup', this._onSurface);
+            root.addEventListener('pointercancel', this._onSurface);
+        } else {
+            root.addEventListener('pointerdown', this._onPointer);
+            root.addEventListener('pointerup', this._onPointer);
+            root.addEventListener('pointercancel', this._onPointer);
+            root.addEventListener('lostpointercapture', this._onPointer);
+        }
         if (trackpad) {
             this._track = trackpad;
             root.after(trackpad);
@@ -127,6 +142,44 @@ export class DuoKeyboard {
         this._fn = this._fnState !== 'off';
         if (this._root) this._root.classList.toggle('is-fn', this._fn);
         this._syncModClasses();
+    }
+
+    _surface(e) {
+        if (!this._session || !this._root) return;
+        e.preventDefault();
+        e.stopPropagation();
+        let actions = [];
+        if (e.type === 'pointerdown') {
+            const btn = e.target.closest ? e.target.closest('button') : null;
+            this._downBtn = btn && this._root.contains(btn) ? btn : null;
+            try {
+                this._root.setPointerCapture(e.pointerId);
+            } catch (err) {
+                /* the grid still receives the gesture */
+            }
+            actions = this._session.down(e.pointerId, e.clientX, e.clientY);
+        } else if (e.type === 'pointermove') {
+            actions = this._session.move(e.pointerId, e.clientX, e.clientY);
+        } else if (e.type === 'pointercancel') {
+            actions = this._session.cancel();
+        } else {
+            actions = this._session.up(e.pointerId);
+        }
+        const rest = [];
+        for (const action of actions) {
+            if (action.type === 'tap') this._typeButton(this._downBtn);
+            else if (action.type === 'tracking')
+                this._root.classList.toggle('is-tracking', !!action.on);
+            else rest.push(action);
+        }
+        if (rest.length) this._onGesture(rest);
+    }
+
+    /** A quick tap: press and release the key that went down. */
+    _typeButton(btn) {
+        if (!btn) return;
+        this._press(btn, 0);
+        this._release(btn, 0);
     }
 
     _pointer(e) {

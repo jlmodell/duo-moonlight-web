@@ -996,6 +996,8 @@
         "webcodecsUnsupported": "WebCodecs not supported",
         "codecUnsupported": "Codec not supported by browser",
         "streamDisconnected": "Stream disconnected",
+        "connectionLost": "Connection lost",
+        "reconnect": "Reconnect",
         "reconnecting": "Reconnecting…",
         "lineReconnecting": "Reconnecting to your machine… the stream carries on.",
         "lineOutOfReach": "Your machine's controls are out of reach — the stream carries on.",
@@ -1472,6 +1474,10 @@
         "fps": "Frame rate",
         "fpsAuto": "Auto",
         "apply": "Apply",
-        "close": "Close"
+        "close": "Close",
+        "mouseLeft": "Left",
+        "mouseMiddle": "Middle",
+        "mouseRight": "Right",
+        "zoomReset": "Reset zoom"
     }
 }

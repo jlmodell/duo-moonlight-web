@@ -996,6 +996,8 @@
         "webcodecsUnsupported": "WebCodecs non pris en charge",
         "codecUnsupported": "Codec non pris en charge par le navigateur",
         "streamDisconnected": "Flux déconnecté",
+        "connectionLost": "Connexion perdue",
+        "reconnect": "Reconnecter",
         "reconnecting": "Reconnexion…",
         "lineReconnecting": "Reconnexion à votre machine… le stream continue.",
         "lineOutOfReach": "Les commandes de votre machine sont hors d'atteinte — le stream continue.",
@@ -1472,6 +1474,10 @@
         "fps": "Images par seconde",
         "fpsAuto": "Auto",
         "apply": "Appliquer",
-        "close": "Fermer"
+        "close": "Fermer",
+        "mouseLeft": "Gauche",
+        "mouseMiddle": "Milieu",
+        "mouseRight": "Droite",
+        "zoomReset": "Réinitialiser le zoom"
     }
 }

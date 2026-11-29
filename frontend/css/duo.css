@@ -185,6 +185,29 @@
     color: #041016;
 }
 
+.duo-kb.is-tracking .duo-key {
+    color: rgba(234, 253, 255, 0.28);
+}
+
+.duo-clicks {
+    flex: 0 0 44px;
+    display: flex;
+    gap: 6px;
+    padding: 4px;
+}
+
+.duo-click {
+    flex: 1;
+    min-height: 40px;
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: var(--surface-3, #161e28);
+    color: var(--text-1, #eafdff);
+    font: 600 13px/1 inherit;
+    border-radius: 8px;
+    touch-action: none;
+}
+
 .duo-trackpad {
     flex: 0 0 28%;
     min-height: 56px;
@@ -246,7 +269,6 @@
 .duo-trigger span {
     position: relative;
     z-index: 1;
-    padding-bottom: 4px;
 }
 
 .duo-mode-gear {
@@ -321,22 +343,30 @@
 }
 
 .duo-panel.is-pad {
-    background: #000;
+    background: #070b10;
     border-top-color: transparent;
 }
 
 .duo-pad-layer {
-    background: #000;
+    background-color: #070b10;
+    background-image:
+        linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+    background-size: 22px 22px;
 }
 
 .duo-pad-layer .touch-pad-btn,
 .duo-pad-layer .touch-pad-dpad-arm {
-    background: rgba(255, 255, 255, 0.28);
-    border: none;
+    background: transparent;
+    border: 1.5px solid rgba(255, 255, 255, 0.92);
     color: #fff;
-    font-weight: 700;
+    font-weight: 650;
     text-shadow: none;
-    border-radius: 14px;
+    border-radius: 50%;
+}
+
+.duo-pad-layer .touch-pad-btn.is-pill {
+    border-radius: 999px;
 }
 
 .duo-pad-layer .touch-pad-btn.is-round {
@@ -344,7 +374,13 @@
 }
 
 .duo-pad-layer .touch-pad-btn.is-guide {
-    background: rgba(255, 255, 255, 0.92);
+    background: transparent;
+    color: #fff;
+}
+
+.duo-pad-layer .touch-pad-btn.is-down,
+.duo-pad-layer .touch-pad-dpad-arm.is-down {
+    background: rgba(255, 255, 255, 0.88);
     color: #111;
 }
 
@@ -354,36 +390,75 @@
     display: block;
 }
 
+.duo-pad-layer .touch-pad-dpad {
+    background: transparent;
+    border: 1.5px dashed rgba(255, 255, 255, 0.55);
+    border-radius: 50%;
+    box-sizing: border-box;
+}
+
 .duo-pad-layer .touch-pad-dpad-arm {
-    border-radius: 6px;
+    width: var(--duo-arm, 30%);
+    height: var(--duo-arm, 30%);
+    border-radius: 50%;
+}
+
+.duo-pad-layer .touch-pad-dpad-arm.arm-up {
+    left: calc(50% - var(--duo-arm, 30%) / 2);
+    top: calc(50% - var(--duo-arm, 30%) / 2 - 28%);
+}
+
+.duo-pad-layer .touch-pad-dpad-arm.arm-down {
+    left: calc(50% - var(--duo-arm, 30%) / 2);
+    bottom: calc(50% - var(--duo-arm, 30%) / 2 - 28%);
+}
+
+.duo-pad-layer .touch-pad-dpad-arm.arm-left {
+    top: calc(50% - var(--duo-arm, 30%) / 2);
+    left: calc(50% - var(--duo-arm, 30%) / 2 - 28%);
+}
+
+.duo-pad-layer .touch-pad-dpad-arm.arm-right {
+    top: calc(50% - var(--duo-arm, 30%) / 2);
+    right: calc(50% - var(--duo-arm, 30%) / 2 - 28%);
 }
 
 /* The ring is the travel circle: diameter = 2 × the radius stickFromFinger
    clamps to, border-box so the outer edge is that radius. */
 .duo-pad-layer .touch-pad-ring {
     background: transparent;
-    border: 3px solid rgba(220, 220, 220, 0.95);
+    border: 1.5px solid rgba(255, 255, 255, 0.88);
     box-shadow: none;
 }
 
+.duo-pad-layer .touch-pad-ring-inner {
+    position: absolute;
+    left: 22%;
+    top: 22%;
+    width: 56%;
+    height: 56%;
+    border: 1.5px solid rgba(255, 255, 255, 0.4);
+    border-radius: 50%;
+    box-sizing: border-box;
+    pointer-events: none;
+}
+
 .duo-pad-layer .touch-pad-knob {
-    width: 42%;
-    height: 42%;
-    background: rgba(168, 168, 168, 0.96);
+    width: 48%;
+    height: 48%;
+    background: #d8d8d8;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
 }
 
-.duo-pad-layer .touch-pad-ring.is-right .touch-pad-knob {
-    background: #7ec8e3;
-}
-
 .duo-pad-layer .touch-pad-ring.is-held {
-    border-color: rgba(255, 255, 255, 0.98);
+    border-color: #fff;
 }
 
-.duo-trigger {
-    border-radius: 14px;
-    background: rgba(255, 255, 255, 0.28);
+.duo-pad-layer .duo-trigger {
+    border-radius: 50%;
+    background: transparent;
+    align-items: center;
+    justify-content: center;
 }
 
 .duo-trigger-fill {
@@ -403,4 +478,18 @@
 
 .stream-canvas-area.duo-touch-target {
     cursor: crosshair;
+}
+
+.duo-zoom-reset {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 6;
+    min-height: 32px;
+    padding: 6px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 8px;
+    background: rgba(7, 11, 16, 0.72);
+    color: #fff;
+    font: 600 12px/1 inherit;
 }

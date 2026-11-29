@@ -330,101 +330,101 @@ export function duoPadIds() {
 }
 
 /**
- * Emulator-style pad for the bottom pane. L2/L1/L3 stack on the far left and
- * R2/R1/R3 on the far right, where a thumb holding the phone can reach them.
- * The middle keeps the reference: left stick, View, Guide, Menu and the ABXY
- * diamond above; d-pad and right stick below. L2 and R2 stay analog triggers.
- * Each stick's `radius` is the travel radius `stickFromFinger` uses, and the
- * ring is drawn at that radius so a full throw lands on the ring edge.
+ * Xbox-style pad for the bottom pane, matching the reference portrait.
+ *
+ * Top row: LT, LB, then View / Guide / Menu in the gap, then RB, RT. The
+ * outer pair are the analog triggers and the inner pair the bumpers.
+ * Middle: the left stick (full travel ring) on the left, ABXY on the right.
+ * Bottom: L3, the d-pad at 35% of the width, the right stick at 65%, R3.
+ * That swap — stick above, d-pad below it and offset toward centre — is the
+ * Xbox arrangement. Every stick `radius` is the travel radius
+ * `stickFromFinger` uses, and the ring is drawn at that radius.
+ * Shoulder buttons want about 64–70px on a 393-wide pane and shrink to fit
+ * a short panel.
  * @param {{width: number, height: number}} box
  */
 export function layoutDuoPad({ width, height }) {
     const w = Math.max(1, width);
     const h = Math.max(1, height);
-    const gap = 5;
-    const edge = 3;
-    const controls = [];
-    // Wide enough to hit while holding the phone, narrow enough that the
-    // middle row still has a stick, three centre buttons and a face diamond.
-    const colW = Math.min(56, Math.max(46, w * 0.132));
-    const pillH = Math.max(8, (h - edge * 2 - gap * 2) / 3);
-    const yAt = (i) => edge + i * (pillH + gap);
-    const pill = (id, x, i, kind, button) => {
-        controls.push({
-            id,
-            kind,
-            button,
-            pill: true,
-            edge: true,
-            x,
-            y: yAt(i),
-            w: colW,
-            h: pillH,
-            buttons: [button],
-        });
-    };
-    pill('lt', edge, 0, 'trigger', PAD.LT);
-    pill('lb', edge, 1, 'button', PAD.LB);
-    pill('l3', edge, 2, 'button', PAD.L3);
-    const rightX = w - edge - colW;
-    pill('rt', rightX, 0, 'trigger', PAD.RT);
-    pill('rb', rightX, 1, 'button', PAD.RB);
-    pill('r3', rightX, 2, 'button', PAD.R3);
+    const margin = 3;
+    const gap = 4;
+    const usableH = Math.max(48, h - margin * 2 - gap * 2);
+    const topH = usableH * 0.3;
+    const midH = usableH * 0.38;
+    const botH = usableH - topH - midH;
 
-    const innerL = edge + colW + gap;
-    const innerR = rightX - gap;
-    const innerW = Math.max(80, innerR - innerL);
-    // Upper row, left to right: stick, View, Guide, Menu, ABXY. The shares
-    // are of the width after the four gaps, so none of them can eat the rest.
-    const gaps = gap * 4;
-    const usable = Math.max(40, innerW - gaps);
-    const radius = Math.max(16, usable * 0.155);
-    const smallR = Math.max(11, usable * 0.05);
-    const guideR = Math.max(14, smallR * 1.22);
-    let faceR = Math.max(15, usable * 0.074);
-    let pitch = faceR * 1.62;
-    const rowW = radius * 2 + smallR * 4 + guideR * 2 + pitch * 2 + faceR * 2 + gaps;
-    const fit = rowW > innerW ? innerW / rowW : 1;
-    const stickR = radius * fit;
-    const viewR = smallR * fit;
-    const gR = guideR * fit;
-    faceR *= fit;
-    pitch *= fit;
+    let btn = Math.min(70, w * 0.168, topH);
+    let pillH = Math.min(btn * 0.58, 30);
+    let pillW = pillH * 1.7;
+    let guideR = pillH * 0.58;
+    let clusterW = pillW * 2 + guideR * 2 + gap * 2;
+    const shoulderBudget = w - margin * 2 - gap * 4 - clusterW;
+    btn = Math.min(btn, Math.max(26, shoulderBudget / 4));
 
-    const faceCy = edge + pitch + faceR;
-    const upperY = Math.max(edge + stickR, faceCy);
-    let x = innerL;
-    const leftRestX = x + stickR;
-    x += stickR * 2 + gap;
-    const viewCx = x + viewR;
-    x += viewR * 2 + gap;
-    const guideCx = x + gR;
-    x += gR * 2 + gap;
-    const menuCx = x + viewR;
-    x += viewR * 2 + gap;
-    const faceCx = x + pitch + faceR;
-
-    // Lower row: d-pad under the left stick, right stick beside it. Both stay
-    // clear of the face diamond, which hangs down from the upper row.
-    const faceBottom = faceCy + pitch + faceR;
-    const lowerTop = faceBottom + gap;
-    const lowerRoom = Math.max(24, h - edge - lowerTop);
-    const dpadSize = Math.min(lowerRoom, stickR * 2.35, innerW * 0.34);
-    const dpadCx = innerL + dpadSize / 2;
-    const dpadCy = h - edge - dpadSize / 2;
-    let rightR = Math.min(stickR, (h - edge - dpadCy) * 0.5 + stickR, lowerRoom / 2);
-    rightR = Math.max(16 * fit, rightR);
-    let rightRestX = dpadCx + dpadSize / 2 + gap + rightR;
-    if (rightRestX + rightR > innerR) {
-        rightR = Math.max(14, (innerR - (dpadCx + dpadSize / 2 + gap)) / 2);
-        rightRestX = dpadCx + dpadSize / 2 + gap + rightR;
+    const l3R = Math.min(btn * 0.46, botH / 2);
+    const l3Cx = margin + l3R;
+    const r3Cx = w - margin - l3R;
+    const dpadCx = w * 0.35;
+    const rightCx = w * 0.65;
+    let dpadR = Math.min(botH / 2, dpadCx - (l3Cx + l3R) - gap);
+    let rightR = Math.min(botH / 2, r3Cx - l3R - gap - rightCx);
+    const between = rightCx - dpadCx - gap;
+    if (dpadR + rightR > between) {
+        const spare = between / (dpadR + rightR);
+        dpadR *= spare;
+        rightR *= spare;
     }
-    const rightRestY = dpadCy;
+    dpadR = Math.max(14, dpadR);
+    rightR = Math.max(14, rightR);
 
+    // Face buttons match the four circles drawn inside the d-pad's dashed ring.
+    // Pitch is the diagonal gap: centre distance must clear two radii plus 3px.
+    let face = dpadR * 0.34;
+    let pitch = (face * 2 + 3) / Math.SQRT2;
+    while ((pitch + face) * 2 > midH && face > 8) {
+        face *= 0.96;
+        pitch = (face * 2 + 3) / Math.SQRT2;
+    }
+    const faceCx = w - margin - pitch - face;
+
+    const faceLeft = faceCx - pitch - face;
+    // The ring fills the middle band. Its rest sits in the left half, left of
+    // the d-pad, rather than tucked into the L3 corner.
+    const stickR = Math.min(midH / 2, (faceLeft - gap - margin) / 2);
+    let stickCx = Math.min(w * 0.28, dpadCx - gap);
+    stickCx = Math.max(margin + stickR, Math.min(stickCx, faceLeft - gap - stickR));
+
+    const topCy = margin + topH / 2;
+    const ltCx = margin + btn / 2;
+    const lbCx = ltCx + btn + gap;
+    const rtCx = w - margin - btn / 2;
+    const rbCx = rtCx - btn - gap;
+    const slotL = lbCx + btn / 2 + gap;
+    const slotR = rbCx - btn / 2 - gap;
+    const slot = Math.max(20, slotR - slotL);
+    if (clusterW > slot) {
+        const k = slot / clusterW;
+        pillW *= k;
+        pillH *= k;
+        guideR *= k;
+        clusterW = slot;
+    }
+    const clusterCx = (slotL + slotR) / 2;
+    const viewCx = clusterCx - clusterW / 2 + pillW / 2;
+    const guideCx = clusterCx;
+    const menuCx = clusterCx + clusterW / 2 - pillW / 2;
+
+    const midTop = margin + topH + gap;
+    const midCy = midTop + midH / 2;
+    const botCy = h - margin - botH / 2;
+
+    /** @type {Array<any>} */
+    const controls = [];
     const circle = (id, cx, cy, r, button, extra = {}) => {
         controls.push({
             id,
-            kind: 'button',
+            kind: extra.kind || 'button',
+            button,
             x: cx - r,
             y: cy - r,
             w: r * 2,
@@ -436,24 +436,38 @@ export function layoutDuoPad({ width, height }) {
             ...extra,
         });
     };
-    circle('view', viewCx, upperY, viewR, PAD.VIEW);
-    circle('guide', guideCx, upperY, gR, PAD.GUIDE, { guide: true });
-    circle('menu', menuCx, upperY, viewR, PAD.MENU);
-    circle('y', faceCx, faceCy - pitch, faceR, PAD.Y);
-    circle('a', faceCx, faceCy + pitch, faceR, PAD.A);
-    circle('x', faceCx - pitch, faceCy, faceR, PAD.X);
-    circle('b', faceCx + pitch, faceCy, faceR, PAD.B);
+    circle('lt', ltCx, topCy, btn / 2, PAD.LT, { kind: 'trigger' });
+    circle('lb', lbCx, topCy, btn / 2, PAD.LB);
+    circle('rb', rbCx, topCy, btn / 2, PAD.RB);
+    circle('rt', rtCx, topCy, btn / 2, PAD.RT, { kind: 'trigger' });
+
     controls.push({
-        id: 'dpad',
-        kind: 'dpad',
-        x: dpadCx - dpadSize / 2,
-        y: dpadCy - dpadSize / 2,
-        w: dpadSize,
-        h: dpadSize,
-        cx: dpadCx,
-        cy: dpadCy,
-        reach: dpadSize * 0.5,
+        id: 'view',
+        kind: 'button',
+        pill: true,
+        x: viewCx - pillW / 2,
+        y: topCy - pillH / 2,
+        w: pillW,
+        h: pillH,
+        buttons: [PAD.VIEW],
     });
+    circle('guide', guideCx, topCy, guideR, PAD.GUIDE, { guide: true });
+    controls.push({
+        id: 'menu',
+        kind: 'button',
+        pill: true,
+        x: menuCx - pillW / 2,
+        y: topCy - pillH / 2,
+        w: pillW,
+        h: pillH,
+        buttons: [PAD.MENU],
+    });
+
+    circle('y', faceCx, midCy - pitch, face, PAD.Y);
+    circle('a', faceCx, midCy + pitch, face, PAD.A);
+    circle('x', faceCx - pitch, midCy, face, PAD.X);
+    circle('b', faceCx + pitch, midCy, face, PAD.B);
+
     const stick = (id, side, restX, restY, rad) => {
         controls.push({
             id,
@@ -468,7 +482,24 @@ export function layoutDuoPad({ width, height }) {
             restY,
         });
     };
-    stick('stick-left', 'left', leftRestX, upperY, stickR);
-    stick('stick-right', 'right', rightRestX, rightRestY, rightR);
-    return { d: faceR * 2, radius: stickR, controls };
+    stick('stick-left', 'left', stickCx, midCy, stickR);
+    stick('stick-right', 'right', rightCx, botCy, rightR);
+
+    controls.push({
+        id: 'dpad',
+        kind: 'dpad',
+        x: dpadCx - dpadR,
+        y: botCy - dpadR,
+        w: dpadR * 2,
+        h: dpadR * 2,
+        cx: dpadCx,
+        cy: botCy,
+        reach: dpadR,
+        // Drawn circles inside the dashed ring, the same diameter as ABXY.
+        arm: face * 2,
+    });
+    circle('l3', l3Cx, botCy, l3R, PAD.L3);
+    circle('r3', r3Cx, botCy, l3R, PAD.R3);
+
+    return { d: face * 2, radius: stickR, controls };
 }

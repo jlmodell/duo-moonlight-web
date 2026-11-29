@@ -285,6 +285,7 @@ function saveApp() {
         _carryViewState: MoonlightApp._carryViewState,
         _startupAborted: MoonlightApp._startupAborted,
         _nav: MoonlightApp._nav,
+        _interruptAuto: MoonlightApp._interruptAuto,
     };
 }
 
@@ -332,6 +333,25 @@ describe('MoonlightApp: the host says how the stream ended', () => {
         } finally {
             vi.useRealTimers();
         }
+    });
+
+    it('a picture that drops without the host ending it reconnects once', async () => {
+        vi.spyOn(BackendClient, 'streamState').mockResolvedValue('unknown');
+        const sv = liveView({
+            _firstFrameRendered: true,
+            quit: vi.fn().mockResolvedValue(undefined),
+        });
+        MoonlightApp.streamView = sv;
+        MoonlightApp._lastStreamApp = { id: 1 };
+        MoonlightApp._interruptAuto = false;
+        await MoonlightApp._onLiveLinkLost(sv);
+        expect(relaunch).toHaveBeenCalledWith(2);
+        expect(MoonlightApp._interruptAuto).toBe(true);
+        expect(sv._linkLostDefault).not.toHaveBeenCalled();
+        await MoonlightApp._onLiveLinkLost(sv);
+        expect(relaunch).toHaveBeenCalledTimes(1);
+        expect(document.getElementById('mw-connection-lost')).toBeTruthy();
+        document.getElementById('mw-connection-lost').remove();
     });
 
     it('a crash the host had not seen yet is caught by the second question', async () => {

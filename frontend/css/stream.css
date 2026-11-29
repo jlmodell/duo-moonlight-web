@@ -898,6 +898,27 @@ body.streaming-active::after {
     z-index: 1;
 }
 
+.mw-connection-lost {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.55);
+}
+
+.mw-connection-lost-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 220px;
+    padding: 18px;
+    border-radius: 12px;
+    background: var(--surface-2, #10161c);
+    color: var(--text-1, #eafdff);
+}
+
 #stream-relaunch-loader .relaunch-reconnecting {
     position: relative;
     z-index: 1;
