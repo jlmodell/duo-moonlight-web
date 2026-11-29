@@ -996,6 +996,8 @@
         "webcodecsUnsupported": "WebCodecs desteklenmiyor",
         "codecUnsupported": "Kodek tarayıcı tarafından desteklenmiyor",
         "streamDisconnected": "Yayın bağlantısı kesildi",
+        "connectionLost": "Bağlantı koptu",
+        "reconnect": "Yeniden bağlan",
         "reconnecting": "Yeniden bağlanılıyor…",
         "lineReconnecting": "Makinenize yeniden bağlanılıyor… yayın devam ediyor.",
         "lineOutOfReach": "Makinenizin denetimlerine ulaşılamıyor — yayın devam ediyor.",
@@ -1472,6 +1474,10 @@
         "fps": "Kare hızı",
         "fpsAuto": "Otomatik",
         "apply": "Uygula",
-        "close": "Kapat"
+        "close": "Kapat",
+        "mouseLeft": "Sol",
+        "mouseMiddle": "Orta",
+        "mouseRight": "Sağ",
+        "zoomReset": "Yakınlaştırmayı sıfırla"
     }
 }

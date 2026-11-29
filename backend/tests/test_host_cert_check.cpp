@@ -156,6 +156,19 @@ const char* kServerInfo = "<root status_code=\"200\"><hostname>Tower</hostname>"
 
 void run_host_cert_check_tests()
 {
+    SECTION("unpaired report");
+    // Sunshine's own wording. A blip, a 503, or a body with no status is not it.
+    CHECK(NvHTTP::reportsUnpaired(
+        QStringLiteral("<root status_code=\"401\" status_message=\"PIN is not entered\"/>")));
+    CHECK(NvHTTP::reportsUnpaired(
+        QStringLiteral("<root status_code=\"401\" status_message=\"Client not paired\"/>")));
+    CHECK(!NvHTTP::reportsUnpaired(
+        QStringLiteral("<root status_code=\"503\" status_message=\"PIN is not entered\"/>")));
+    CHECK(!NvHTTP::reportsUnpaired(
+        QStringLiteral("<root status_code=\"401\" status_message=\"\"/>")));
+    CHECK(!NvHTTP::reportsUnpaired(QStringLiteral("<root status_code=\"0\"/>")));
+    CHECK(!NvHTTP::reportsUnpaired(QString()));
+
     SECTION("Host certificate check");
 
     if (!QSslSocket::supportsSsl()) {

@@ -132,6 +132,10 @@ public:
     // where a Sunshine-family host puts its own rejections. 200 when the body
     // reports no problem, 0 when it carries no status at all.
     static int responseStatusCode(const QString& xml);
+    // True only when the host's own XML says status 401 and the message is the
+    // unpaired one ("PIN is not entered" / "not paired"). A 503, a truncated
+    // body, or a timeout is not that report.
+    static bool reportsUnpaired(const QString& xml);
     static QString getXmlString(const QString& xml, const QString& tagName);
     static QByteArray getXmlStringFromHex(const QString& xml, const QString& tagName);
     static QVector<NvDisplayMode> getDisplayModeList(const QString& serverInfo);

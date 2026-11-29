@@ -156,6 +156,17 @@ int NvHTTP::responseStatusCode(const QString& xml)
     return reader.attributes().value("status_code").toInt();
 }
 
+bool NvHTTP::reportsUnpaired(const QString& xml)
+{
+    if (responseStatusCode(xml) != 401) return false;
+    QXmlStreamReader reader(xml);
+    if (!reader.readNextStartElement()) return false;
+    const QString msg = reader.attributes().value("status_message").toString();
+    return msg.contains(QLatin1String("PIN"), Qt::CaseInsensitive) ||
+           msg.contains(QLatin1String("not paired"), Qt::CaseInsensitive) ||
+           msg.contains(QLatin1String("unpaired"), Qt::CaseInsensitive);
+}
+
 QString NvHTTP::getXmlString(const QString& xml, const QString& tagName)
 {
     QXmlStreamReader reader(xml);

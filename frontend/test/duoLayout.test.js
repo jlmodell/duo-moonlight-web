@@ -25,7 +25,9 @@ import {
     triggerLevel,
     writeDuoMode,
 } from '../js/ui/duo/duoLayout.js';
-import { scalePointerDelta } from '../js/ui/duo/duoTrackpad.js';
+import { scalePointerDelta, takeWholeCounts } from '../js/ui/duo/duoTrackpad.js';
+import { createPictureZoom, panToFollow, pictureFraction } from '../js/ui/duo/duoZoom.js';
+import { isStreamDropError } from '../js/stream/ConnectionLost.js';
 import {
     clampTrackGain,
     qualityPatchFromForm,
@@ -132,33 +134,47 @@ describe('Auto resolution for the top pane', () => {
 });
 
 describe('bottom-half Xbox pad', () => {
-    it('stacks the shoulders on the edges and keeps the middle clear', () => {
+    it('puts the left stick above a d-pad that sits beside the right stick', () => {
         const layout = layoutDuoPad({ width: 393, height: 196 });
         const byId = Object.fromEntries(layout.controls.map((c) => [c.id, c]));
         for (const id of duoPadIds()) expect(byId[id]).toBeTruthy();
         expect(byId.lt.kind).toBe('trigger');
+        expect(byId.rt.kind).toBe('trigger');
+        expect(byId.lb.kind).toBe('button');
+        expect(byId.rb.kind).toBe('button');
+        expect(byId.lt.button).toBe(PAD.LT);
         expect(byId.rt.button).toBe(PAD.RT);
         expect(byId.l3.buttons).toContain(PAD.L3);
         expect(byId.r3.buttons).toContain(PAD.R3);
-        expect(byId.lt.x).toBeLessThan(12);
-        expect(byId.lb.x).toBe(byId.lt.x);
-        expect(byId.l3.x).toBe(byId.lt.x);
-        expect(byId.lt.y).toBeLessThan(byId.lb.y);
-        expect(byId.lb.y).toBeLessThan(byId.l3.y);
-        expect(byId.rt.x).toBeGreaterThan(300);
-        expect(byId.rt.x).toBe(byId.rb.x);
-        expect(byId.r3.x).toBe(byId.rt.x);
-        expect(byId.rt.y).toBeLessThan(byId.rb.y);
-        expect(byId.rb.y).toBeLessThan(byId.r3.y);
+        // Top row: LT, LB, then a gap, then RB, RT. Outer buttons are triggers.
+        expect(byId.lt.cx).toBeLessThan(byId.lb.cx);
+        expect(byId.lb.cx).toBeLessThan(byId.rb.cx);
+        expect(byId.rb.cx).toBeLessThan(byId.rt.cx);
+        expect(byId.lt.cy).toBeCloseTo(byId.lb.cy, 3);
+        expect(byId.rb.cy).toBeCloseTo(byId.rt.cy, 3);
+        expect(byId.lt.cy).toBeCloseTo(byId.rt.cy, 3);
+        expect(byId.lt.x).toBeLessThan(8);
+        expect(byId.rt.x + byId.rt.w).toBeGreaterThan(385);
+        expect(byId.lt.r).toBeCloseTo(byId.lb.r, 3);
+        expect(byId.lb.r).toBeCloseTo(byId.rb.r, 3);
+        // Middle-left stick, middle-right ABXY. D-pad at 35%, right stick at 65%.
+        expect(byId['stick-left'].restY).toBeLessThan(byId.dpad.cy - 8);
+        expect(byId['stick-left'].restX).toBeLessThan(byId.dpad.cx);
+        expect(byId.dpad.cx).toBeCloseTo(393 * 0.35, 0);
+        expect(byId['stick-right'].restX).toBeCloseTo(393 * 0.65, 0);
+        expect(byId['stick-right'].restY).toBeCloseTo(byId.dpad.cy, 3);
+        expect(byId.l3.cy).toBeCloseTo(byId.dpad.cy, 3);
+        expect(byId.r3.cy).toBeCloseTo(byId.dpad.cy, 3);
+        expect(byId.l3.cx).toBeLessThan(byId.dpad.x);
+        expect(byId.r3.cx).toBeGreaterThan(byId['stick-right'].restX);
         expect(byId.y.cy).toBeLessThan(byId.a.cy);
         expect(byId.x.cx).toBeLessThan(byId.b.cx);
-        expect(byId.guide.r).toBeGreaterThan(byId.view.r);
-        expect(byId['stick-left'].restY).toBeLessThan(byId.dpad.cy);
-        expect(byId.lt.w).toBeGreaterThanOrEqual(48);
-        expect(byId.a.r * 2).toBeGreaterThanOrEqual(36);
-        expect(byId['stick-left'].radius).toBeGreaterThanOrEqual(36);
-        expect(byId.guide.r * 2).toBeGreaterThanOrEqual(28);
+        expect(byId.y.cx).toBeGreaterThan(393 * 0.6);
+        expect(byId.a.r).toBeCloseTo(byId.dpad.arm / 2, 3);
+        expect(byId.view.pill).toBe(true);
+        expect(byId.menu.pill).toBe(true);
         expect(byId['stick-left'].radius).toBe(layout.radius);
+        expect(byId['stick-left'].radius).toBeGreaterThan(24);
         const shapes = layout.controls.map(padShape);
         for (const shape of shapes) {
             const box = shapeBox(shape);
@@ -227,14 +243,14 @@ describe('trackpad gestures', () => {
         const s = createTrackpadSession({ now: () => t, holdMs: 400, tapSlop: 8 });
         s.down(1, 0, 0);
         t = 10;
-        expect(s.move(1, 30, 0)).toEqual([{ type: 'move', dx: 30, dy: 0 }]);
-        expect(s.up(1)).toEqual([]);
-
-        s.down(1, 0, 0);
-        expect(s.up(1)).toEqual([
-            { type: 'button', button: 1, down: true },
-            { type: 'button', button: 1, down: false },
+        expect(s.move(1, 30, 0)).toEqual([
+            { type: 'tracking', on: true },
+            { type: 'move', dx: 30, dy: 0, dt: 16 },
         ]);
+        expect(s.up(1)).toEqual([{ type: 'tracking', on: false }]);
+
+        s.down(1, 4, 6);
+        expect(s.up(1)).toEqual([{ type: 'tap', x: 4, y: 6 }]);
 
         s.down(1, 0, 0);
         s.down(2, 20, 0);
@@ -256,9 +272,10 @@ describe('trackpad gestures', () => {
         drag.down(1, 0, 0);
         t = 500;
         const started = drag.move(1, 0, 24);
-        expect(started[0]).toEqual({ type: 'button', button: 1, down: true });
+        expect(started[0]).toEqual({ type: 'tracking', on: true });
         expect(started.some((a) => a.type === 'move')).toBe(true);
-        expect(drag.up(1)).toEqual([{ type: 'button', button: 1, down: false }]);
+        expect(started.some((a) => a.type === 'button')).toBe(false);
+        expect(drag.up(1)).toEqual([{ type: 'tracking', on: false }]);
     });
 
     it('maps a finger on the picture to an absolute press', () => {
@@ -319,6 +336,79 @@ describe('laptop keyboard', () => {
         kb.destroy();
         host.remove();
     });
+
+    it('types a short tap and tracks a drag without typing it', () => {
+        const sent = [];
+        const gestures = [];
+        const host = document.createElement('div');
+        document.body.appendChild(host);
+        const kb = new DuoKeyboard(
+            host,
+            (msg) => sent.push(msg),
+            (actions) => gestures.push(...actions),
+        );
+        kb.mount();
+        const a = host.querySelector('[data-char="a"]');
+        const ptr = (type, id, x, y) => {
+            const ev = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y });
+            Object.defineProperty(ev, 'pointerId', { value: id });
+            return ev;
+        };
+        a.dispatchEvent(ptr('pointerdown', 1, 10, 10));
+        a.dispatchEvent(ptr('pointerup', 1, 12, 11));
+        expect(sent.some((m) => m.type === 'keydown' && m.keyCode === 0x41)).toBe(true);
+        expect(gestures).toEqual([]);
+        sent.length = 0;
+        a.dispatchEvent(ptr('pointerdown', 2, 10, 10));
+        a.dispatchEvent(ptr('pointermove', 2, 40, 10));
+        expect(sent).toEqual([]);
+        expect(gestures.some((a) => a.type === 'move')).toBe(true);
+        expect(host.querySelector('.duo-kb').classList.contains('is-tracking')).toBe(true);
+        kb.destroy();
+        host.remove();
+    });
+});
+
+describe('picture zoom and a dropped stream', () => {
+    it('pinches, pans, and resets on a two-finger double tap', () => {
+        let t = 0;
+        const z = createPictureZoom({ now: () => t, max: 4 });
+        z.down(1, 0, 0);
+        expect(z.down(2, 100, 0)).toBe(true);
+        z.move(2, 200, 0);
+        expect(z.state.zoom).toBeGreaterThan(1);
+        expect(z.state.zoom).toBeLessThanOrEqual(4);
+        const before = z.state.panX;
+        z.move(1, 0, 30);
+        expect(z.state.panY).not.toBe(before);
+        z.up(1);
+        z.up(2);
+        t = 100;
+        z.down(1, 0, 0);
+        z.down(2, 40, 0);
+        z.up(1);
+        expect(z.up(2)).toBe(false);
+        t = 200;
+        z.down(1, 0, 0);
+        z.down(2, 40, 0);
+        z.up(1);
+        expect(z.up(2)).toBe(true);
+        expect(z.state.zoom).toBe(1);
+        const followed = panToFollow({ x: 1800, y: 200 }, 1920, 1080, 400, 300, 2, 0, 0);
+        expect(followed.panX).toBeLessThan(0);
+        expect(pictureFraction(50, 25, { left: 0, top: 0, width: 100, height: 100 })).toEqual({
+            x: 0.5,
+            y: 0.25,
+        });
+    });
+
+    it('reads a PIN refusal as a dropped stream while the host is still paired', () => {
+        const pin = { message: 'HTTP 401: PIN is not entered' };
+        expect(isStreamDropError(pin, { isPaired: true })).toBe(true);
+        expect(isStreamDropError(pin, { isPaired: false })).toBe(false);
+        expect(isStreamDropError({ responseBody: { code: 'connection_lost' } })).toBe(true);
+        expect(isStreamDropError({ message: 'Launch failed' }, { isPaired: true })).toBe(false);
+    });
 });
 
 describe('bottom panel', () => {
@@ -349,7 +439,8 @@ describe('bottom panel', () => {
             },
         });
         panel.mount();
-        expect(root.querySelector('.duo-trackpad')).toBeTruthy();
+        expect(root.querySelector('.duo-clicks')).toBeTruthy();
+        expect(root.querySelectorAll('.duo-click')).toHaveLength(3);
         expect(root.querySelector('.duo-kb')).toBeTruthy();
         root.querySelector('[data-mode="pad"]').dispatchEvent(
             new MouseEvent('pointerdown', { bubbles: true }),
@@ -358,13 +449,13 @@ describe('bottom panel', () => {
         expect(modes).toEqual(['pad']);
         expect(pad).toBeTruthy();
         expect(root.querySelector('.duo-pad-host')).toBeTruthy();
-        expect(root.querySelector('.duo-trackpad')).toBeNull();
+        expect(root.querySelector('.duo-clicks')).toBeNull();
         root.querySelector('[data-mode="touch"]').dispatchEvent(
             new MouseEvent('pointerdown', { bubbles: true }),
         );
         expect(panel.mode).toBe('touch');
         expect(root.querySelector('.duo-kb')).toBeTruthy();
-        expect(root.querySelector('.duo-trackpad')).toBeNull();
+        expect(root.querySelector('.duo-clicks')).toBeNull();
         expect(pad).toBeNull();
         panel.destroy();
     });
@@ -372,20 +463,23 @@ describe('bottom panel', () => {
 
 describe('trackpad gain and the shared stream settings', () => {
     it('raises the default and accelerates a flick without touching a slow drag much', () => {
-        expect(clampTrackGain(undefined)).toBe(2.4);
-        expect(clampTrackGain(9)).toBe(4);
+        expect(clampTrackGain(undefined)).toBe(3.3);
+        expect(clampTrackGain(9)).toBe(6);
         expect(clampTrackGain(0.1)).toBe(0.5);
-        const slow = scalePointerDelta(2, 0, 2.4, true);
-        const flick = scalePointerDelta(40, 0, 2.4, true);
-        expect(slow.dx).toBeGreaterThan(2.4 * 2);
-        expect(slow.dx).toBeLessThan(2.4 * 2 * 1.2);
+        const slow = scalePointerDelta(2, 0, 3.3, true, 16);
+        const flick = scalePointerDelta(40, 0, 3.3, true, 16);
+        expect(slow.dx).toBeGreaterThan(3.3 * 2);
+        expect(slow.dx).toBeLessThan(3.3 * 2 * 1.35);
         expect(flick.dx).toBeGreaterThan(slow.dx * 10);
         const plain = scalePointerDelta(3, 4, 2, false);
         expect(plain).toEqual({ dx: 6, dy: 8 });
+        const carry = { x: 0, y: 0 };
+        expect(takeWholeCounts(carry, 0.4, 0.4)).toEqual({ dx: 0, dy: 0 });
+        expect(takeWholeCounts(carry, 0.7, 0.7)).toEqual({ dx: 1, dy: 1 });
         const store = memory();
-        expect(readTrackSettings(store).gain).toBe(2.4);
-        writeTrackSettings(store, { gain: 3.25, accel: true });
         expect(readTrackSettings(store)).toEqual({ gain: 3.3, accel: true });
+        writeTrackSettings(store, { gain: 3.25, accel: false });
+        expect(readTrackSettings(store)).toEqual({ gain: 3.3, accel: false });
     });
 
     it('writes resolution, bitrate, fps and codec into the existing settings object', () => {

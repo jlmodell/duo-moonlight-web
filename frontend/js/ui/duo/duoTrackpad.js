@@ -8,7 +8,9 @@
  * any later version.
  *
  * Duo layout (fork): trackpad gestures, with no DOM. One finger moves the
- * pointer, a tap clicks, two fingers scroll or right-click, a hold drags.
+ * pointer. A quick tap is reported as a tap (the keyboard types it; it is
+ * not a click). Two fingers scroll or right-click. A hold or a drag becomes
+ * cursor movement and presses no button.
  */
 
 /**
@@ -22,10 +24,11 @@ export function createTrackpadSession(opts = {}) {
     const fingers = new Map();
     let maxFingers = 0;
     let moved = false;
-    let dragging = false;
-    let mode = null; // 'move' | 'scroll' | 'drag'
+    let tracking = false;
+    let mode = null; // 'move' | 'scroll'
     let lastX = 0;
     let lastY = 0;
+    let lastMoveAt = 0;
 
     const centroid = () => {
         let x = 0;
@@ -42,8 +45,9 @@ export function createTrackpadSession(opts = {}) {
         if (fingers.size === 0) {
             maxFingers = 0;
             moved = false;
-            dragging = false;
+            tracking = false;
             mode = null;
+            lastMoveAt = 0;
         }
         fingers.set(id, { x, y, sx: x, sy: y });
         maxFingers = Math.max(maxFingers, fingers.size);
@@ -73,15 +77,18 @@ export function createTrackpadSession(opts = {}) {
         }
         if (mode === 'scroll') return actions;
         const age = now() - (f.downAt === undefined ? now() : f.downAt);
-        if (!mode && age >= holdMs) {
-            mode = 'drag';
-            dragging = true;
-            actions.push({ type: 'button', button: 1, down: true });
-        } else if (moved && !mode) {
+        if (!mode && (age >= holdMs || moved)) {
             mode = 'move';
+            if (!tracking) {
+                tracking = true;
+                actions.push({ type: 'tracking', on: true });
+            }
         }
-        if ((mode === 'move' || mode === 'drag') && (dx || dy)) {
-            actions.push({ type: 'move', dx, dy });
+        if (mode === 'move' && (dx || dy)) {
+            const t = now();
+            const dt = lastMoveAt > 0 ? Math.max(1, t - lastMoveAt) : 16;
+            lastMoveAt = t;
+            actions.push({ type: 'move', dx, dy, dt });
         }
         return actions;
     };
@@ -92,15 +99,14 @@ export function createTrackpadSession(opts = {}) {
         fingers.delete(id);
         const actions = [];
         if (fingers.size > 0) return actions;
-        if (dragging) {
-            actions.push({ type: 'button', button: 1, down: false });
-            dragging = false;
+        if (tracking) {
+            actions.push({ type: 'tracking', on: false });
+            tracking = false;
         } else if (!moved && maxFingers >= 2) {
             actions.push({ type: 'button', button: 3, down: true });
             actions.push({ type: 'button', button: 3, down: false });
         } else if (!moved && maxFingers === 1) {
-            actions.push({ type: 'button', button: 1, down: true });
-            actions.push({ type: 'button', button: 1, down: false });
+            actions.push({ type: 'tap', x: f.sx, y: f.sy });
         }
         mode = null;
         maxFingers = 0;
@@ -110,9 +116,9 @@ export function createTrackpadSession(opts = {}) {
 
     const cancel = () => {
         const actions = [];
-        if (dragging) actions.push({ type: 'button', button: 1, down: false });
+        if (tracking) actions.push({ type: 'tracking', on: false });
         fingers.clear();
-        dragging = false;
+        tracking = false;
         mode = null;
         moved = false;
         maxFingers = 0;
@@ -212,19 +218,41 @@ export function createAbsoluteSession(opts = {}) {
 
 /**
  * Scale a relative move. `gain` is the Duo trackpad multiplier (1 is the old
- * CSS-pixel speed). Acceleration lifts a flick and leaves a slow drag near
- * the base gain. Absolute touch positions are not passed through here.
+ * CSS-pixel speed). Acceleration uses finger speed in px/ms, so a slow drag
+ * stays near the base gain and a flick goes further. Per-event distance is
+ * the wrong input: a touch event is only a few pixels, and distance/16 is ~0.
+ * Absolute touch positions are not passed through here.
  * @param {number} dx
  * @param {number} dy
  * @param {number} gain
  * @param {boolean} accelerate
+ * @param {number} [dtMs] milliseconds since the previous sample
  */
-export function scalePointerDelta(dx, dy, gain, accelerate) {
+export function scalePointerDelta(dx, dy, gain, accelerate, dtMs = 16) {
     const g = Number.isFinite(gain) && gain > 0 ? gain : 1;
     let m = g;
     if (accelerate) {
-        const speed = Math.hypot(dx, dy);
-        m *= 1 + Math.min(1.5, speed / 16);
+        const dt = dtMs > 0 ? dtMs : 16;
+        const speed = Math.hypot(dx, dy) / dt;
+        m *= 1 + Math.min(1.5, speed / 0.5);
     }
     return { dx: dx * m, dy: dy * m };
+}
+
+/**
+ * Keep the fractional part of a scaled delta. The host's mouse packet stores
+ * a short, and anything under 1px is dropped, so a slow finger never moves
+ * until the leftover counts add up to a whole pixel.
+ * @param {{x: number, y: number}} carry
+ * @param {number} dx
+ * @param {number} dy
+ */
+export function takeWholeCounts(carry, dx, dy) {
+    const x = (carry.x || 0) + dx;
+    const y = (carry.y || 0) + dy;
+    const ix = Math.trunc(x);
+    const iy = Math.trunc(y);
+    carry.x = x - ix;
+    carry.y = y - iy;
+    return { dx: ix, dy: iy };
 }

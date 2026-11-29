@@ -11,7 +11,7 @@
  * which GamepadManager forwards like any other virtual pad.
  */
 
-import { buttonsAt, stickAt } from '../../stream/TouchPadState.js';
+import { PAD, buttonsAt, stickAt } from '../../stream/TouchPadState.js';
 import { layoutDuoPad, triggerLevel } from './duoLayout.js';
 
 /**
@@ -96,16 +96,18 @@ export class DuoPadInput {
 function triggerAt(controls, x, y) {
     for (const c of controls) {
         if (c.kind !== 'trigger') continue;
-        if (x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h) return c;
+        if (c.r) {
+            if (Math.hypot(x - c.cx, y - c.cy) <= c.r) return c;
+        } else if (x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h) return c;
     }
     return null;
 }
 
 const LABELS = {
-    lt: 'L2',
-    rt: 'R2',
-    lb: 'L1',
-    rb: 'R1',
+    lt: 'LT',
+    rt: 'RT',
+    lb: 'LB',
+    rb: 'RB',
     l3: 'L3',
     r3: 'R3',
     a: 'A',
@@ -208,7 +210,7 @@ export class DuoPadView {
         el.dataset.control = c.id;
         const fill = document.createElement('div');
         fill.className = 'duo-trigger-fill';
-        el.classList.add('is-pill', 'is-edge');
+        el.classList.add('is-round');
         const label = document.createElement('span');
         label.textContent = LABELS[c.id] || c.id.toUpperCase();
         el.style.fontSize = Math.max(13, Math.round(Math.min(c.w, c.h) * 0.38)) + 'px';
@@ -223,6 +225,7 @@ export class DuoPadView {
         el.className = 'touch-pad-dpad';
         el.dataset.control = c.id;
         place(el, c.x, c.y, c.w, c.h);
+        if (c.arm && c.w) el.style.setProperty('--duo-arm', (c.arm / c.w) * 100 + '%');
         for (const [name, arrow] of [
             ['up', '▲'],
             ['down', '▼'],
@@ -231,6 +234,7 @@ export class DuoPadView {
         ]) {
             const arm = document.createElement('div');
             arm.className = 'touch-pad-dpad-arm arm-' + name;
+            arm.dataset.dir = name;
             arm.textContent = arrow;
             el.appendChild(arm);
         }
@@ -251,9 +255,11 @@ export class DuoPadView {
         ring.className = 'touch-pad-ring' + (c.side === 'right' ? ' is-right' : '');
         ring.dataset.control = c.id;
         place(ring, 0, 0, size, size);
+        const inner = document.createElement('div');
+        inner.className = 'touch-pad-ring-inner';
         const knob = document.createElement('div');
         knob.className = 'touch-pad-knob';
-        ring.appendChild(knob);
+        ring.append(inner, knob);
         this._el.appendChild(ring);
         this._rings[c.side] = { ring, knob, control: c, radius: rad };
         this._drawRing(c.side);
@@ -278,6 +284,22 @@ export class DuoPadView {
         for (const index of Object.keys(this._fills)) {
             const b = buttons[Number(index)];
             this._fills[index].style.height = Math.round((b && b.value ? b.value : 0) * 100) + '%';
+        }
+        const dirs = { up: PAD.UP, down: PAD.DOWN, left: PAD.LEFT, right: PAD.RIGHT };
+        for (const el of this._el.querySelectorAll('[data-control], [data-dir]')) {
+            const dir = el.dataset.dir;
+            if (dir) {
+                const b = buttons[dirs[dir]];
+                el.classList.toggle('is-down', !!(b && b.pressed));
+                continue;
+            }
+            const c = this._layout.controls.find((item) => item.id === el.dataset.control);
+            if (!c || !c.buttons) continue;
+            const down = c.buttons.some((i) => {
+                const b = buttons[i];
+                return b && (b.pressed || b.value > 0.2);
+            });
+            el.classList.toggle('is-down', down);
         }
     }
 

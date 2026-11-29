@@ -17,10 +17,14 @@ export const STREAM_SETTINGS_KEY = 'mw-streaming-settings';
 export const TRACK_GAIN_KEY = 'mw_duo_track_sens';
 export const TRACK_ACCEL_KEY = 'mw_duo_track_accel';
 
-/** Noticeably faster than the old 1:1 CSS-pixel trackpad. */
-export const TRACK_GAIN_DEFAULT = 2.4;
+/**
+ * One swipe across a ~393px pad is about two-thirds of a 1080p screen and
+ * about half of a 1440p screen, before acceleration. The old 2.4× default
+ * died in the host's integer mouse packet.
+ */
+export const TRACK_GAIN_DEFAULT = 3.3;
 export const TRACK_GAIN_MIN = 0.5;
-export const TRACK_GAIN_MAX = 4;
+export const TRACK_GAIN_MAX = 6;
 
 export const FIXED_HEIGHTS = [720, 1080, 1440, 2160];
 export const FPS_CHOICES = [0, 30, 60, 90, 120];
@@ -39,11 +43,16 @@ export function clampTrackGain(n) {
  * @returns {{gain: number, accel: boolean}}
  */
 export function readTrackSettings(storage) {
-    const fallback = { gain: TRACK_GAIN_DEFAULT, accel: false };
+    const fallback = { gain: TRACK_GAIN_DEFAULT, accel: true };
     if (!storage) return fallback;
     try {
-        const gain = clampTrackGain(storage.getItem(TRACK_GAIN_KEY) ?? TRACK_GAIN_DEFAULT);
-        const accel = storage.getItem(TRACK_ACCEL_KEY) === '1';
+        const rawGain = storage.getItem(TRACK_GAIN_KEY);
+        const gain = clampTrackGain(
+            rawGain == null || rawGain === '' ? TRACK_GAIN_DEFAULT : rawGain,
+        );
+        // Missing key means on. An explicit '0' stays off.
+        const rawAccel = storage.getItem(TRACK_ACCEL_KEY);
+        const accel = rawAccel == null ? true : rawAccel === '1';
         return { gain, accel };
     } catch (e) {
         return fallback;

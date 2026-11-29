@@ -17,7 +17,7 @@ import { DUO_MODES } from './duoLayout.js';
 import { DuoKeyboard } from './DuoKeyboard.js';
 import { DuoPadView } from './DuoPad.js';
 import { readTrackSettings } from './duoSettings.js';
-import { createAbsoluteSession, createTrackpadSession, scalePointerDelta } from './duoTrackpad.js';
+import { createAbsoluteSession, scalePointerDelta, takeWholeCounts } from './duoTrackpad.js';
 
 const MODE_LABEL = { keys: 'duo.keys', pad: 'duo.pad', touch: 'duo.touch' };
 
@@ -46,11 +46,9 @@ export class DuoPanel {
         this._keyboard = null;
         this._padView = null;
         this._padState = null;
-        this._trackpad = null;
-        this._session = null;
         this._wheelX = 0;
         this._wheelY = 0;
-        this._onTrack = (e) => this._track(e);
+        this._moveCarry = { x: 0, y: 0 };
         this._picture = null;
         this._onPicture = (e) => this._pictureEvent(e);
         this._storage = sink.storage || null;
@@ -170,16 +168,72 @@ export class DuoPanel {
     }
 
     _showKeys(withTrackpad) {
-        const track = withTrackpad ? DuoKeyboard.trackpadElement() : null;
-        this._keyboard = new DuoKeyboard(this._body, (msg) => this._sink.sendKey(msg));
-        this._keyboard.mount(track);
-        if (!track) return;
-        this._trackpad = track;
-        this._session = createTrackpadSession();
-        track.addEventListener('pointerdown', this._onTrack);
-        track.addEventListener('pointermove', this._onTrack);
-        track.addEventListener('pointerup', this._onTrack);
-        track.addEventListener('pointercancel', this._onTrack);
+        const onGesture = withTrackpad ? (actions) => this._apply(actions, null) : null;
+        this._keyboard = new DuoKeyboard(this._body, (msg) => this._sink.sendKey(msg), onGesture);
+        this._keyboard.mount();
+        if (withTrackpad) this._body.appendChild(this._clickRow());
+    }
+
+    _clickRow() {
+        const row = document.createElement('div');
+        row.className = 'duo-clicks';
+        for (const [button, key] of [
+            [1, 'duo.mouseLeft'],
+            [2, 'duo.mouseMiddle'],
+            [3, 'duo.mouseRight'],
+        ]) {
+            const el = document.createElement('button');
+            el.type = 'button';
+            el.className = 'duo-click';
+            el.dataset.mouse = String(button);
+            el.textContent = t(key);
+            this._bindClick(el, button);
+            row.appendChild(el);
+        }
+        return row;
+    }
+
+    /** Left holds the button and drags. Middle and Right are clicks. */
+    _bindClick(el, button) {
+        let down = false;
+        let last = null;
+        const end = () => {
+            if (!down) return;
+            down = false;
+            last = null;
+            this._sink.button(button, false);
+        };
+        el.addEventListener('pointerdown', (e) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            e.preventDefault();
+            e.stopPropagation();
+            try {
+                el.setPointerCapture(e.pointerId);
+            } catch (err) {
+                /* the button still receives the up */
+            }
+            down = true;
+            last = { x: e.clientX, y: e.clientY, t: performance.now() };
+            this._sink.button(button, true);
+        });
+        el.addEventListener('pointermove', (e) => {
+            if (!down || button !== 1 || !last) return;
+            const now = performance.now();
+            this._apply(
+                [
+                    {
+                        type: 'move',
+                        dx: e.clientX - last.x,
+                        dy: e.clientY - last.y,
+                        dt: now - last.t,
+                    },
+                ],
+                e,
+            );
+            last = { x: e.clientX, y: e.clientY, t: now };
+        });
+        el.addEventListener('pointerup', end);
+        el.addEventListener('pointercancel', end);
     }
 
     _showPad() {
@@ -209,33 +263,11 @@ export class DuoPanel {
             this._sink.onPad(null);
             this._padState = null;
         }
-        this._session = null;
-        this._trackpad = null;
         if (this._body) this._body.replaceChildren();
     }
 
-    _track(e) {
-        if (!this._session) return;
-        e.preventDefault();
-        e.stopPropagation();
-        const x = e.clientX;
-        const y = e.clientY;
-        let actions = [];
-        if (e.type === 'pointerdown') {
-            try {
-                this._trackpad.setPointerCapture(e.pointerId);
-            } catch (err) {
-                /* still get the moves while the pointer stays inside */
-            }
-            actions = this._session.down(e.pointerId, x, y);
-        } else if (e.type === 'pointermove') {
-            if (e.pointerType === 'mouse' && !e.buttons) return;
-            actions = this._session.move(e.pointerId, x, y);
-        } else {
-            actions =
-                e.type === 'pointercancel' ? this._session.cancel() : this._session.up(e.pointerId);
-        }
-        this._apply(actions, null);
+    cancelPicture() {
+        if (this._abs) this._apply(this._abs.cancel(), null);
     }
 
     _syncPicture() {
@@ -292,8 +324,9 @@ export class DuoPanel {
     _apply(actions, e) {
         for (const a of actions) {
             if (a.type === 'move') {
-                const s = scalePointerDelta(a.dx, a.dy, this._gain, this._accel);
-                this._sink.move(s.dx, s.dy);
+                const s = scalePointerDelta(a.dx, a.dy, this._gain, this._accel, a.dt);
+                const whole = takeWholeCounts(this._moveCarry, s.dx, s.dy);
+                if (whole.dx || whole.dy) this._sink.move(whole.dx, whole.dy);
             } else if (a.type === 'button') this._sink.button(a.button, a.down);
             else if (a.type === 'abs') this._sink.abs(a.x, a.y);
             else if (a.type === 'scroll') {

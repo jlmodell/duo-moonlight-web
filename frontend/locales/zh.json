@@ -996,6 +996,8 @@
         "webcodecsUnsupported": "不支持 WebCodecs",
         "codecUnsupported": "浏览器不支持该编解码器",
         "streamDisconnected": "串流已断开",
+        "connectionLost": "连接已断开",
+        "reconnect": "重新连接",
         "reconnecting": "正在重新连接…",
         "lineReconnecting": "正在重新连接您的电脑…串流不受影响。",
         "lineOutOfReach": "暂时无法操作您的电脑——串流不受影响。",
@@ -1472,6 +1474,10 @@
         "fps": "帧率",
         "fpsAuto": "自动",
         "apply": "应用",
-        "close": "关闭"
+        "close": "关闭",
+        "mouseLeft": "左键",
+        "mouseMiddle": "中键",
+        "mouseRight": "右键",
+        "zoomReset": "重置缩放"
     }
 }
