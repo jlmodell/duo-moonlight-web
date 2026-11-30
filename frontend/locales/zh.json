@@ -1469,7 +1469,7 @@
         "accel": "加速",
         "accelHint": "更快的滑动会让指针移动更远",
         "resolution": "分辨率",
-        "resolutionAuto": "自动（上半屏）",
+        "resolutionAuto": "自动",
         "bitrateAuto": "自动码率",
         "fps": "帧率",
         "fpsAuto": "自动",
@@ -1483,6 +1483,11 @@
         "editDone": "完成",
         "editReset": "重置",
         "editSnap": "吸附",
-        "editOpacity": "不透明度"
+        "editOpacity": "不透明度",
+        "haptic": "按键振动",
+        "keyClick": "按键音",
+        "swipe": "滑行",
+        "track": "触控板",
+        "lowQuality": "低画质"
     }
 }

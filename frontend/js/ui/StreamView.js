@@ -1663,6 +1663,7 @@ export class StreamView {
         // must be read from RTCPeerConnection.getStats() instead of the
         // WebCodecs pipeline counters used by the DataChannel transports.
         this._mediaStatsTimer = null;
+        this._crayonTimer = null;
         // ── Audio playout buffer (both WebRTC transports) ─────────────────────
         // The audio rides an RTP track on either transport, so the browser's
         // NetEq owns its buffer: this is how far the sound sits behind the
@@ -6365,6 +6366,10 @@ export class StreamView {
             clearInterval(this._mediaStatsTimer);
             this._mediaStatsTimer = null;
         }
+        if (this._crayonTimer) {
+            clearInterval(this._crayonTimer);
+            this._crayonTimer = null;
+        }
         this._stopAudioStatsPolling();
         this._stopLinkReporting();
         this._stopRefreshWatch();
@@ -6635,8 +6640,112 @@ export class StreamView {
      * bitrate at launch and nowhere else.
      */
     sendClientBitrate(kbps) {
-        if (!this._nativeHost || !(kbps > 0)) return;
+        if (!this._nativeHost || !(kbps > 0)) return false;
         this._sendToHost({ type: 'clientbitrate', kbps: Math.round(kbps) });
+        return true;
+    }
+
+    /**
+     * Once a second, read the inbound video stats crayon mode steps on.
+     * The first sample only records a baseline. Nothing here restarts the
+     * stream or resizes the page.
+     * @param {(sample: object) => void} onSample
+     */
+    watchCrayon(onSample) {
+        this.onCrayonSample = onSample;
+        if (this._crayonTimer) return;
+        this._crayonPrimed = false;
+        this._crayonLost = 0;
+        this._crayonRecv = 0;
+        this._crayonDrop = 0;
+        this._crayonFreeze = 0;
+        this._crayonJbDelay = 0;
+        this._crayonJbEmitted = 0;
+        this._crayonTimer = setInterval(() => this._pollCrayon(), 1000);
+    }
+
+    async _pollCrayon() {
+        if (typeof this.onCrayonSample !== 'function' || this._quitting) return;
+        const peer = this.webrtc && this.webrtc.pc;
+        if (!peer || typeof peer.getStats !== 'function') return;
+        let report;
+        try {
+            report = await peer.getStats();
+        } catch (e) {
+            return;
+        }
+        let inbound = null;
+        let pair = null;
+        report.forEach((stat) => {
+            if (
+                stat.type === 'inbound-rtp' &&
+                (stat.kind === 'video' || stat.mediaType === 'video')
+            )
+                inbound = stat;
+            if (stat.type === 'candidate-pair' && (stat.nominated || stat.state === 'succeeded'))
+                pair = stat;
+        });
+        if (!inbound) return;
+        const lost = inbound.packetsLost || 0;
+        const recv = inbound.packetsReceived || 0;
+        const drop = inbound.framesDropped || 0;
+        const freeze = inbound.freezeCount || 0;
+        const jbDelay = inbound.jitterBufferDelay || 0;
+        const jbEmitted = inbound.jitterBufferEmittedCount || 0;
+        if (!this._crayonPrimed) {
+            this._crayonPrimed = true;
+            this._crayonLost = lost;
+            this._crayonRecv = recv;
+            this._crayonDrop = drop;
+            this._crayonFreeze = freeze;
+            this._crayonJbDelay = jbDelay;
+            this._crayonJbEmitted = jbEmitted;
+            return;
+        }
+        let jitterBufferMs = 0;
+        if (jbEmitted > this._crayonJbEmitted) {
+            jitterBufferMs =
+                ((jbDelay - this._crayonJbDelay) / (jbEmitted - this._crayonJbEmitted)) * 1000;
+        }
+        const sample = {
+            packetsLostDelta: Math.max(0, lost - this._crayonLost),
+            packetsReceivedDelta: Math.max(0, recv - this._crayonRecv),
+            framesDroppedDelta: Math.max(0, drop - this._crayonDrop),
+            freezeCountDelta: Math.max(0, freeze - this._crayonFreeze),
+            jitterBufferMs,
+            rttMs: pair && pair.currentRoundTripTime > 0 ? pair.currentRoundTripTime * 1000 : 0,
+            now: performance.now(),
+        };
+        this._crayonLost = lost;
+        this._crayonRecv = recv;
+        this._crayonDrop = drop;
+        this._crayonFreeze = freeze;
+        this._crayonJbDelay = jbDelay;
+        this._crayonJbEmitted = jbEmitted;
+        this.onCrayonSample(sample);
+    }
+
+    /** A small header badge while crayon mode is below the 7 Mbps baseline. */
+    setCrayonBadge(on) {
+        const header = this._rootEl && this._rootEl.querySelector('.stream-header');
+        if (!header) return;
+        let el = header.querySelector('.stream-crayon');
+        if (!on) {
+            if (el) el.hidden = true;
+            return;
+        }
+        if (!el) {
+            el = document.createElement('span');
+            el.className = 'stream-crayon';
+            el.innerHTML =
+                '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="#f4d35e" d="M3 11.5 9.5 2.2a1 1 0 0 1 1.6 0L13 5.2 6.2 14H3.4A1.4 1.4 0 0 1 2 12.6V12z"/><path fill="#e07a3d" d="M3 12.2h3.2l.6 1.6H3.6z"/></svg>';
+            const label = document.createElement('span');
+            el.appendChild(label);
+            header.appendChild(el);
+        }
+        const label = el.querySelector('span');
+        if (label) label.textContent = t('duo.lowQuality');
+        el.hidden = false;
     }
 
     /** One frame arrived at @p arrivalMs (performance.now) carrying the host's

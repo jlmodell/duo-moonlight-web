@@ -139,6 +139,10 @@ export function createTrackpadSession(opts = {}) {
         },
         up,
         cancel,
+        /** The stroke already moved before these fingers joined the session. */
+        noteMoved() {
+            moved = true;
+        },
     };
 }
 

@@ -397,10 +397,30 @@ describe('laptop keyboard', () => {
         a.dispatchEvent(ptr('pointerdown', 2, 10, 10));
         a.dispatchEvent(ptr('pointermove', 2, 40, 10));
         expect(sent).toEqual([]);
-        expect(gestures.some((a) => a.type === 'move')).toBe(true);
-        expect(host.querySelector('.duo-kb').classList.contains('is-tracking')).toBe(true);
+        expect(gestures).toEqual([]);
+        expect(host.querySelector('.duo-kb').classList.contains('is-tracking')).toBe(false);
         kb.destroy();
         host.remove();
+
+        const store = memory();
+        store.setItem('mw_duo_swipe', '0');
+        const host2 = document.createElement('div');
+        document.body.appendChild(host2);
+        const tracked = [];
+        const kb2 = new DuoKeyboard(
+            host2,
+            () => {},
+            (actions) => tracked.push(...actions),
+            { storage: store },
+        );
+        kb2.mount();
+        const b = host2.querySelector('[data-char="a"]');
+        b.dispatchEvent(ptr('pointerdown', 3, 10, 10));
+        b.dispatchEvent(ptr('pointermove', 3, 40, 10));
+        expect(tracked.some((action) => action.type === 'move')).toBe(true);
+        expect(host2.querySelector('.duo-kb').classList.contains('is-tracking')).toBe(true);
+        kb2.destroy();
+        host2.remove();
     });
 });
 

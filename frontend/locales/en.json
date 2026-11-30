@@ -1469,7 +1469,7 @@
         "accel": "Acceleration",
         "accelHint": "A faster flick moves the pointer further",
         "resolution": "Resolution",
-        "resolutionAuto": "Auto (top pane)",
+        "resolutionAuto": "Auto",
         "bitrateAuto": "Auto bitrate",
         "fps": "Frame rate",
         "fpsAuto": "Auto",
@@ -1483,6 +1483,11 @@
         "editDone": "Done",
         "editReset": "Reset",
         "editSnap": "Snap",
-        "editOpacity": "Opacity"
+        "editOpacity": "Opacity",
+        "haptic": "Key haptic",
+        "keyClick": "Key click",
+        "swipe": "Swipe",
+        "track": "Track",
+        "lowQuality": "Low quality"
     }
 }

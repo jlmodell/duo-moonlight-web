@@ -99,12 +99,13 @@ export function keyboardRows(fn = false) {
             id: 'space',
             keys: [
                 key('Fn', 0, { fn: true, flex: 1.2 }),
+                key('Swipe', 0, { role: 'swipe', flex: 1.35 }),
                 key('Space', 0x20, { char: ' ', flex: 4 }),
-                key('←', 0x25),
-                key('↑', 0x26),
-                key('↓', 0x28),
-                key('→', 0x27),
             ],
+        },
+        {
+            id: 'arrows',
+            keys: [key('←', 0x25), key('↓', 0x28), key('→', 0x27), key('↑', 0x26)],
         },
     ];
 }
@@ -174,4 +175,39 @@ export function releaseLatched(mods) {
         }
     }
     return names;
+}
+
+/** Latched and locked modifiers, so a remounted keyboard can light them again. */
+export const MOD_STATE_KEY = 'mw_duo_mod_state';
+
+/** @param {Storage|null} [storage] */
+export function readModState(storage) {
+    const empty = { shift: 'off', ctrl: 'off', alt: 'off', meta: 'off' };
+    if (!storage) return empty;
+    try {
+        const raw = storage.getItem(MOD_STATE_KEY);
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (!parsed || typeof parsed !== 'object') return empty;
+        for (const name of Object.keys(empty)) {
+            if (parsed[name] === 'latched' || parsed[name] === 'locked') empty[name] = parsed[name];
+        }
+    } catch (e) {
+        /* private mode or an old value */
+    }
+    return empty;
+}
+
+/** @param {Storage|null} [storage] @param {Record<string, string>} mods */
+export function writeModState(storage, mods) {
+    if (!storage) return;
+    try {
+        const keep = {};
+        for (const name of Object.keys(mods)) {
+            if (mods[name] === 'latched' || mods[name] === 'locked') keep[name] = mods[name];
+        }
+        if (Object.keys(keep).length) storage.setItem(MOD_STATE_KEY, JSON.stringify(keep));
+        else storage.removeItem(MOD_STATE_KEY);
+    } catch (e) {
+        /* private mode */
+    }
 }

@@ -23,8 +23,10 @@ import {
     qualityPatchFromForm,
     readStreamSettings,
     readTrackSettings,
+    readTypingSettings,
     writeStreamSettings,
     writeTrackSettings,
+    writeTypingSettings,
 } from './duoSettings.js';
 
 const CODEC_LABEL = {
@@ -110,8 +112,10 @@ export class DuoSheet {
         title.textContent = t('duo.settings');
         el.appendChild(title);
 
+        const typing = readTypingSettings(this._opts.storage);
         el.appendChild(this._slider(track));
         el.appendChild(this._accel(track.accel));
+        el.appendChild(this._typingFlags(typing));
         el.appendChild(this._resolution(form.resolution));
         el.appendChild(this._bitrate(form));
         el.appendChild(this._fps(form.fps));
@@ -173,6 +177,30 @@ export class DuoSheet {
         hint.textContent = t('duo.accelHint');
         wrap.append(input, hint);
         row.appendChild(wrap);
+        return row;
+    }
+
+    _typingFlags(typing) {
+        const row = document.createElement('div');
+        row.className = 'duo-sheet-row duo-sheet-flags';
+        for (const [field, labelKey] of [
+            ['haptic', 'duo.haptic'],
+            ['click', 'duo.keyClick'],
+        ]) {
+            const label = document.createElement('label');
+            label.className = 'duo-sheet-inline';
+            const input = document.createElement('input');
+            input.type = 'checkbox';
+            input.checked = !!typing[field];
+            input.addEventListener('change', () => {
+                const next = readTypingSettings(this._opts.storage);
+                next[field] = input.checked;
+                writeTypingSettings(this._opts.storage, next);
+                if (this._opts.onTyping) this._opts.onTyping(next);
+            });
+            label.append(input, document.createTextNode(t(labelKey)));
+            row.appendChild(label);
+        }
         return row;
     }
 

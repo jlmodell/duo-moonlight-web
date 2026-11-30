@@ -151,6 +151,8 @@ import {
     nearlySameStreamSize,
 } from './util/StreamResolution.js';
 import { duoAutoSize, measureDuoPane } from './ui/duo/duoLayout.js';
+import { createCrayonController } from './ui/duo/crayon.js';
+import { handheldStreamPlan } from './ui/duo/touchDefaults.js';
 import {
     hardwareDecodeLimit,
     knownHardwareDecodeLimit,
@@ -3136,6 +3138,15 @@ export const MoonlightApp = {
         // The frame rate is resolved first, since the pixel budget below
         // weighs the two together (the automatic bitrate the size brings
         // counts its pixels only).
+        // A phone does not re-measure itself into a new resolution, frame
+        // rate or bitrate on every connect. Unset fields become 720p / 60 /
+        // 7 Mbps. A value the user saved is left alone. Crayon mode, while
+        // bitrate is still Auto, may lower that 7 Mbps later without a
+        // relaunch.
+        const handheld = IS_HANDHELD ? handheldStreamPlan(streamingSettings) : null;
+        if (handheld && !handheld.fpsChosen) streamingSettings.stream_fps = handheld.fps;
+        this._crayonHeld = !!(handheld && handheld.crayon);
+        if (this._crayonHeld) streamingSettings.stream_bitrate = handheld.bitrateKbps;
         const fpsAuto = !(streamingSettings.stream_fps > 0);
         this._applyResolvedFps(streamingSettings);
         // What this browser has earned from this host: read once per launch the
@@ -3176,16 +3187,24 @@ export const MoonlightApp = {
             decodeLimit,
         );
         if (!codecOverride) await this._guardAutoCeiling(askAt, streamingSettings);
-        const size = sizeAt(autoMaxHeightFor(this._autoCeilingBudget()));
+        let size = sizeAt(autoMaxHeightFor(this._autoCeilingBudget()));
+        if (handheld && !handheld.resolutionChosen && handheld.size) size = handheld.size;
         const budgeted = this._applyPixelBudget(streamingSettings, size, choice.mode, fpsAuto);
         let bounded = this._capToDecoder(budgeted, decodeLimit);
-        // Unfolded Duo, Auto: ask for the top pane, so a virtual display
-        // matches the picture instead of a 1080p desktop with bars.
-        const duoSize = duoAutoSize(choice.mode, measureDuoPane());
+        // Unfolded Duo on a desktop, Auto: ask for the top pane, so a virtual
+        // display matches the picture. A phone stays at 720p — measuring the
+        // pane again is what used to relaunch the stream and drop the keyboard.
+        const duoSize =
+            handheld && !handheld.resolutionChosen
+                ? null
+                : duoAutoSize(choice.mode, measureDuoPane());
         if (duoSize) bounded = this._capToDecoder(duoSize, decodeLimit);
+        else if (handheld && !handheld.resolutionChosen && handheld.size)
+            bounded = this._capToDecoder(handheld.size, decodeLimit);
         this._duoSizeApplied = !!duoSize;
         if (this._autoCeiling) this._autoCeiling.weigh(askAt, choice.mode === 'auto' || fpsAuto);
         this._applyResolvedSize(streamingSettings, bounded);
+        if (this._crayonHeld && handheld) streamingSettings.stream_bitrate = handheld.bitrateKbps;
         if (IS_TV) this._warnTvOverAsk(streamingSettings, choice.mode === 'auto' && fpsAuto);
         // A gamescope session keeps the size it was started at (a new size
         // would only find it again, framed): turning the phone relaunches
@@ -3210,7 +3229,13 @@ export const MoonlightApp = {
             streamingSettings.stream_aspect_forced === true
                 ? streamingSettings.stream_aspect
                 : 'auto';
-        if (duoSize && bounded.aspect) {
+        if (handheld && !handheld.resolutionChosen) {
+            if (!(bounded.height > 0 && bounded.height < 720)) {
+                streamingSettings.stream_aspect = '1280:720';
+                streamingSettings.stream_height = 720;
+            }
+            this._aspectAuto = nativeHost;
+        } else if (duoSize && bounded.aspect) {
             streamingSettings.stream_aspect = bounded.aspect;
             this._aspectAuto = nativeHost;
         } else if (size.aspect) {
@@ -4280,6 +4305,9 @@ export const MoonlightApp = {
      */
     _followFrameBitrate(width, height) {
         const settings = this._lastStreamingSettings;
+        // Crayon mode owns the live ceiling on a phone. Following the frame
+        // would put the 7 Mbps baseline back the moment a frame arrived.
+        if (this._crayonHeld) return;
         if (!settings || settings.stream_bitrate_auto === false || settings.power_save) return;
         if (!(width > 0) || !(height > 0)) return;
         // The ladder holds the bitrate down: its word, not the estimate's.
@@ -4291,6 +4319,29 @@ export const MoonlightApp = {
         );
         settings.stream_bitrate = kbps;
         if (this.streamView) this.streamView.sendClientBitrate(kbps);
+    },
+
+    /**
+     * Crayon mode. A sustained bad sample steps 7 → 3 → 1.5 → 0.75 Mbps.
+     * Twelve quiet seconds step back up. `clientbitrate` changes the encoder
+     * between frames on the native host only, so the page does not reload
+     * and the keyboard stays. A GameStream host ignores it; the badge stays
+     * off rather than claiming a quality change that did not happen.
+     */
+    _onCrayonSample(sv, sample) {
+        if (!this._crayon || !sv || sv !== this.streamView) return;
+        const step = this._crayon.sample(sample);
+        if (!step.changed) return;
+        const sent = sv.sendClientBitrate(step.kbps);
+        sv.setCrayonBadge(step.degraded && sent);
+        console.log(
+            '[MW] Crayon ' +
+                (step.degraded ? 'down' : 'up') +
+                ' to ' +
+                step.kbps / 1000 +
+                ' Mbps' +
+                (sent ? '' : ' (host ignored clientbitrate)'),
+        );
     },
 
     /**
@@ -4319,6 +4370,10 @@ export const MoonlightApp = {
         const settings = this._lastStreamingSettings;
         const host = this._lastStreamHost;
         if (!settings || !host) return;
+        // Phone Auto is a fixed 720p request. A resize, a visual-viewport
+        // change or an unfold must not relaunch, or the keyboard is destroyed
+        // with the view.
+        if (IS_HANDHELD && readResolutionChoice(settings).mode === 'auto') return;
         const choice = readResolutionChoice(settings);
         const sizeAt = (autoMaxHeight) =>
             resolveStreamSize(
@@ -4566,6 +4621,12 @@ export const MoonlightApp = {
         // a degraded session-only profile (bitrate −30% steps, resolution rungs,
         // media transport, 60 fps cap). See _onStreamCongested().
         sv.onCongestion = () => this._onStreamCongested();
+        if (this._crayonHeld) {
+            if (!this._crayon) this._crayon = createCrayonController();
+            sv.watchCrayon((sample) => this._onCrayonSample(sv, sample));
+        } else {
+            this._crayon = null;
+        }
         // onCongestionSignal: every individual congestion hint (IDR/PLI/drops).
         // Tracks quiet time for the automatic quality upgrade.
         sv.onCongestionSignal = () => {
@@ -5913,6 +5974,16 @@ export const MoonlightApp = {
         // hosts.
         if (this._lastStreamNative) {
             console.warn('[MW] Sustained congestion on the native host — its governor handles it');
+            return;
+        }
+        // The old ladder relaunches the stream, which builds a new view and
+        // takes the keyboard with it. On a phone, crayon mode steps the
+        // bitrate down in place when the host accepts clientbitrate. A
+        // GameStream host will not, and a relaunch is not the substitute.
+        if (IS_HANDHELD) {
+            console.warn(
+                '[MW] Handheld congestion stays on this stream — no relaunch, no new layout',
+            );
             return;
         }
         // Sharing pins the stream: see _qualityRelaunch. Bail out here rather
