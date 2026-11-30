@@ -584,6 +584,13 @@ export function layoutDuoPad({ width, height }) {
             stickCx = placeStick(stickR);
         }
     }
+    // About 26px further left at 720px wide, so the stick is not crowded
+    // against the d-pad. Walk back toward centre if that would clip the edge
+    // or the d-pad.
+    const leftNudge = (26 * w) / 720;
+    let nudged = Math.max(margin + stickR, stickCx - leftNudge);
+    while (nudged < stickCx && !stickClears(nudged, stickR)) nudged += 1;
+    if (stickClears(nudged, stickR)) stickCx = nudged;
 
     /** @type {Array<any>} */
     const controls = [];
@@ -650,7 +657,15 @@ export function layoutDuoPad({ width, height }) {
         });
     };
     stick('stick-left', 'left', stickCx, midCy, stickR);
-    stick('stick-right', 'right', rightCx, botCy, rightR);
+    // About 26px lower at 720px wide, opening a gap above the A button.
+    // Clamped so the ring stays inside the pane and clear of R3.
+    const drop = (26 * w) / 720;
+    let rightCy = Math.min(h - margin - rightR, botCy + drop);
+    const r3Clear = Math.hypot(rightCx - r3Cx, rightCy - botCy);
+    if (r3Clear < rightR + l3R + gap) {
+        rightCy = botCy;
+    }
+    stick('stick-right', 'right', rightCx, rightCy, rightR);
 
     controls.push({
         id: 'dpad',

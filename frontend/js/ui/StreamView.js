@@ -2892,7 +2892,7 @@ export class StreamView {
                 if (!this._kbdVisible) return;
                 const t = e.target;
                 if (t === this._kbdCapture) return;
-                if (t && t.closest && t.closest('.stream-header')) return;
+                if (t && t.closest && t.closest('.stream-header, .duo-stream-ctrls')) return;
                 // Same exemption for the input-gate strip: its button is the
                 // only way out of a session where nothing else responds, and
                 // preventDefault here would swallow the tap that opens it.

@@ -23,6 +23,9 @@ import {
 } from './duoLayout.js';
 import { DuoPanel } from './DuoPanel.js';
 import { createPictureZoom, panToFollow } from './duoZoom.js';
+import { dockStreamControls, undockStreamControls } from './duoHeaderDock.js';
+import { createHitDebug } from './duoHitDebug.js';
+import { readHitDebug, writeHitDebug } from './duoSettings.js';
 
 /**
  * @param {import('../StreamView.js').StreamView} view
@@ -63,6 +66,16 @@ export class DuoController {
         if (window.visualViewport) window.visualViewport.addEventListener('resize', this._onResize);
         this.sync();
         this._ready = true;
+        const header = root.querySelector('.stream-header');
+        if (header && typeof MutationObserver !== 'undefined') {
+            // Share and the keyboard button are created after the panel.
+            this._headerWatch = new MutationObserver(() => {
+                if (this._active) this.dockControls();
+            });
+            this._headerWatch.observe(header, { childList: true });
+        }
+        this._hit = createHitDebug(document, root);
+        this._hit.setEnabled(readHitDebug(storage()));
     }
 
     destroy() {
@@ -71,10 +84,15 @@ export class DuoController {
         window.removeEventListener('orientationchange', this._onResize);
         if (window.visualViewport)
             window.visualViewport.removeEventListener('resize', this._onResize);
+        if (this._headerWatch) this._headerWatch.disconnect();
+        this._headerWatch = null;
+        this.undockControls();
         this._unbindZoom();
         this._detachPad();
         if (this._panel) this._panel.destroy();
         this._panel = null;
+        if (this._hit) this._hit.destroy();
+        this._hit = null;
         if (this._btn) this._btn.remove();
         this._btn = null;
         const root = this.view._rootEl;
@@ -191,8 +209,14 @@ export class DuoController {
                     this.view.onDuoQualityChange(patch);
             },
             storage: storage(),
+            hitDebug: readHitDebug(storage()),
+            onHitDebug: (on) => {
+                writeHitDebug(storage(), on);
+                if (this._hit) this._hit.setEnabled(on);
+            },
         });
         this._panel.mount();
+        this.dockControls();
         this._panel.bindPicture(this.view.inputEl || this.view.canvasArea);
         this._bindZoom();
         if (typeof this.view._syncTouchPad === 'function') this.view._syncTouchPad();
@@ -201,6 +225,8 @@ export class DuoController {
     _removePanel() {
         this._unbindZoom();
         this._detachPad();
+        // The buttons live in the panel. Put them back before it is removed.
+        this.undockControls();
         if (this._panel) this._panel.destroy();
         this._panel = null;
         if (typeof this.view._syncTouchPad === 'function') this.view._syncTouchPad();
@@ -219,6 +245,22 @@ export class DuoController {
             this._attached = true;
         }
         if (typeof gm.pokeVirtual === 'function') gm.pokeVirtual();
+    }
+
+    /** Move keyboard, Duo, Share and Stop into the mode row. */
+    dockControls() {
+        const root = this.view._rootEl;
+        const header = root && root.querySelector('.stream-header');
+        const slot = this._panel && this._panel.controlSlot;
+        dockStreamControls(header, slot);
+    }
+
+    /** Put those buttons back in the header, before the panel goes away. */
+    undockControls() {
+        const root = this.view._rootEl;
+        const header = root && root.querySelector('.stream-header');
+        const slot = this._panel && this._panel.controlSlot;
+        undockStreamControls(header, slot);
     }
 
     _flushPad() {
