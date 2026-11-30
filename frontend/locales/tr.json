@@ -1469,7 +1469,7 @@
         "accel": "Hızlanma",
         "accelHint": "Daha hızlı bir kaydırma imleci daha uzağa taşır",
         "resolution": "Çözünürlük",
-        "resolutionAuto": "Otomatik (üst bölme)",
+        "resolutionAuto": "Otomatik",
         "bitrateAuto": "Otomatik bit hızı",
         "fps": "Kare hızı",
         "fpsAuto": "Otomatik",
@@ -1483,6 +1483,11 @@
         "editDone": "Bitti",
         "editReset": "Sıfırla",
         "editSnap": "Yaslama",
-        "editOpacity": "Saydamlık"
+        "editOpacity": "Saydamlık",
+        "haptic": "Tuş titremesi",
+        "keyClick": "Tuş sesi",
+        "swipe": "Kaydır",
+        "track": "Trackpad",
+        "lowQuality": "Düşük kalite"
     }
 }

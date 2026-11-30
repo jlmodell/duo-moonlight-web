@@ -16,6 +16,9 @@ export const STREAM_SETTINGS_KEY = 'mw-streaming-settings';
 
 export const TRACK_GAIN_KEY = 'mw_duo_track_sens';
 export const TRACK_ACCEL_KEY = 'mw_duo_track_accel';
+export const HAPTIC_KEY = 'mw_duo_key_haptic';
+export const CLICK_KEY = 'mw_duo_key_click';
+export const SWIPE_KEY = 'mw_duo_swipe';
 
 /**
  * One swipe across a ~393px pad is about two-thirds of a 1080p screen and
@@ -115,7 +118,7 @@ export function formFromSettings(obj) {
             : mode === 'device'
               ? 'device'
               : 'auto';
-    const bitrateKbps = Number(stored.stream_bitrate) || 20000;
+    const bitrateKbps = Number(stored.stream_bitrate) || 7000;
     const fps = Number(stored.stream_fps);
     const codec = CODECS.includes(stored.video_codec) ? stored.video_codec : 'auto';
     return {
@@ -128,8 +131,42 @@ export function formFromSettings(obj) {
 }
 
 /**
+ * Key haptics default on, the click sound defaults off, and one-finger
+ * swipe typing defaults on. A stored '0' or '1' is the user's choice.
+ * @param {Storage|null} [storage]
+ */
+export function readTypingSettings(storage) {
+    let haptic = true;
+    let click = false;
+    let swipe = true;
+    try {
+        if (storage) {
+            if (storage.getItem(HAPTIC_KEY) === '0') haptic = false;
+            if (storage.getItem(CLICK_KEY) === '1') click = true;
+            if (storage.getItem(SWIPE_KEY) === '0') swipe = false;
+        }
+    } catch (e) {
+        /* private mode */
+    }
+    return { haptic, click, swipe };
+}
+
+/** @param {Storage|null} [storage] @param {{haptic: boolean, click: boolean, swipe: boolean}} next */
+export function writeTypingSettings(storage, next) {
+    if (!storage || !next) return;
+    try {
+        storage.setItem(HAPTIC_KEY, next.haptic ? '1' : '0');
+        storage.setItem(CLICK_KEY, next.click ? '1' : '0');
+        storage.setItem(SWIPE_KEY, next.swipe ? '1' : '0');
+    } catch (e) {
+        /* private mode */
+    }
+}
+
+/**
  * The keys SettingsView writes for resolution, bitrate, frame rate and codec.
- * Auto resolution stays `auto`, which the Duo launch path turns into the top pane.
+ * Auto resolution stays `auto`. On a phone the launch turns that into
+ * 1280×720 instead of the measured pane; a desktop Duo still uses the pane.
  * @param {{resolution: string, bitrateMbps: number, bitrateAuto: boolean, fps: number, codec: string}} form
  */
 export function qualityPatchFromForm(form) {

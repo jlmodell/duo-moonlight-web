@@ -1469,7 +1469,7 @@
         "accel": "Accélération",
         "accelHint": "Un geste plus vif déplace le pointeur plus loin",
         "resolution": "Résolution",
-        "resolutionAuto": "Auto (panneau du haut)",
+        "resolutionAuto": "Auto",
         "bitrateAuto": "Débit automatique",
         "fps": "Images par seconde",
         "fpsAuto": "Auto",
@@ -1483,6 +1483,11 @@
         "editDone": "OK",
         "editReset": "Réinitialiser",
         "editSnap": "Aimant",
-        "editOpacity": "Opacité"
+        "editOpacity": "Opacité",
+        "haptic": "Retour haptique",
+        "keyClick": "Clic des touches",
+        "swipe": "Glisser",
+        "track": "Trackpad",
+        "lowQuality": "Qualité réduite"
     }
 }

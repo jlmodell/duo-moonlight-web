@@ -113,6 +113,9 @@ export class DuoPanel {
             },
             onCustomize: () => this._customizePad(),
             onShow: (open) => this._quiet(open),
+            onTyping: (next) => {
+                if (this._keyboard) this._keyboard.applyTyping(next);
+            },
         });
         this._sheet.mount();
         this._show(this._mode);
@@ -185,7 +188,9 @@ export class DuoPanel {
 
     _showKeys(withTrackpad) {
         const onGesture = withTrackpad ? (actions) => this._apply(actions, null) : null;
-        this._keyboard = new DuoKeyboard(this._body, (msg) => this._sink.sendKey(msg), onGesture);
+        this._keyboard = new DuoKeyboard(this._body, (msg) => this._sink.sendKey(msg), onGesture, {
+            storage: this._storage,
+        });
         this._keyboard.mount();
         if (withTrackpad) this._body.appendChild(this._clickRow());
     }
