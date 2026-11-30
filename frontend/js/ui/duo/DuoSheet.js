@@ -115,7 +115,9 @@ export class DuoSheet {
         const typing = readTypingSettings(this._opts.storage);
         el.appendChild(this._slider(track));
         el.appendChild(this._accel(track.accel));
-        el.appendChild(this._typingFlags(typing));
+        const flags = this._typingFlags(typing);
+        flags.appendChild(this._hitDebug());
+        el.appendChild(flags);
         el.appendChild(this._resolution(form.resolution));
         el.appendChild(this._bitrate(form));
         el.appendChild(this._fps(form.fps));
@@ -202,6 +204,20 @@ export class DuoSheet {
             row.appendChild(label);
         }
         return row;
+    }
+
+    _hitDebug() {
+        const label = document.createElement('label');
+        label.className = 'duo-sheet-inline';
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.checked = !!this._opts.hitDebug;
+        input.addEventListener('change', () => {
+            this._opts.hitDebug = input.checked;
+            if (this._opts.onHitDebug) this._opts.onHitDebug(input.checked);
+        });
+        label.append(input, document.createTextNode(t('duo.hitDebug')));
+        return label;
     }
 
     _resolution(current) {

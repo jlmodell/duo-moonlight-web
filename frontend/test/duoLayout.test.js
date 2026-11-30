@@ -218,6 +218,9 @@ describe('bottom-half Xbox pad', () => {
         const byId = Object.fromEntries(layout.controls.map((c) => [c.id, c]));
         expect(byId.dpad.arm).toBeGreaterThan(60);
         expect(byId.dpad.arm).toBeCloseTo(byId.a.r * 2, 0);
+        // 26px further left, and 26px lower, at this width. Reset uses this layout.
+        expect(byId['stick-left'].restX).toBeCloseTo(155.5, 0);
+        expect(byId['stick-right'].restY).toBeCloseTo(byId.dpad.cy + 26, 0);
         expect(byId['stick-left'].radius).toBeGreaterThan(byId['stick-right'].radius);
         expect(byId['stick-left'].radius).toBeLessThanOrEqual(byId['stick-right'].radius * 1.12);
         const shapes = layout.controls.map(padShape);

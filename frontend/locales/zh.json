@@ -1488,6 +1488,7 @@
         "keyClick": "按键音",
         "swipe": "滑行",
         "track": "触控板",
-        "lowQuality": "低画质"
+        "lowQuality": "低画质",
+        "hitDebug": "显示点击命中的元素"
     }
 }

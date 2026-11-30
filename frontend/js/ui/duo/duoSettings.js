@@ -19,6 +19,7 @@ export const TRACK_ACCEL_KEY = 'mw_duo_track_accel';
 export const HAPTIC_KEY = 'mw_duo_key_haptic';
 export const CLICK_KEY = 'mw_duo_key_click';
 export const SWIPE_KEY = 'mw_duo_swipe';
+export const HIT_DEBUG_KEY = 'mw_duo_hit_debug';
 
 /**
  * One swipe across a ~393px pad is about two-thirds of a 1080p screen and
@@ -149,6 +150,25 @@ export function readTypingSettings(storage) {
         /* private mode */
     }
     return { haptic, click, swipe };
+}
+
+/** The gear's tap probe. Off unless the user turned it on. @param {Storage|null} [storage] */
+export function readHitDebug(storage) {
+    try {
+        return !!(storage && storage.getItem(HIT_DEBUG_KEY) === '1');
+    } catch (e) {
+        return false;
+    }
+}
+
+/** @param {Storage|null} [storage] @param {boolean} on */
+export function writeHitDebug(storage, on) {
+    if (!storage) return;
+    try {
+        storage.setItem(HIT_DEBUG_KEY, on ? '1' : '0');
+    } catch (e) {
+        /* private mode */
+    }
 }
 
 /** @param {Storage|null} [storage] @param {{haptic: boolean, click: boolean, swipe: boolean}} next */

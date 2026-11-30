@@ -96,7 +96,11 @@ export class BoothPinMenu {
                 <span class="booth-pin-count">${Icons.users}<span class="booth-pin-n">0</span></span>
             </button>
         `;
-        this.headerEl.insertBefore(this.root, this.beforeEl);
+        if (this.beforeEl && this.headerEl.contains(this.beforeEl)) {
+            this.headerEl.insertBefore(this.root, this.beforeEl);
+        } else {
+            this.headerEl.appendChild(this.root);
+        }
         this.btn = /** @type {HTMLElement} */ (this.root.querySelector('.booth-pin'));
         this.btn.addEventListener('click', (e) => {
             e.stopPropagation();

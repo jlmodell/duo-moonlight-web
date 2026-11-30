@@ -76,7 +76,13 @@ export class ShareMenu {
         this.root.innerHTML = `
             <button class="btn share-btn" type="button">${escapeHtml(t('sharing.share'))}</button>
         `;
-        this.headerEl.insertBefore(this.root, this.beforeEl);
+        // Stop may already have moved into the Duo mode row. insertBefore
+        // throws if the reference node is not a child of the header.
+        if (this.beforeEl && this.headerEl.contains(this.beforeEl)) {
+            this.headerEl.insertBefore(this.root, this.beforeEl);
+        } else {
+            this.headerEl.appendChild(this.root);
+        }
 
         this.btn = /** @type {HTMLElement} */ (this.root.querySelector('.share-btn'));
         this.btn.addEventListener('click', (e) => {

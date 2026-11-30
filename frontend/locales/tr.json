@@ -1488,6 +1488,7 @@
         "keyClick": "Tuş sesi",
         "swipe": "Kaydır",
         "track": "Trackpad",
-        "lowQuality": "Düşük kalite"
+        "lowQuality": "Düşük kalite",
+        "hitDebug": "Dokunuşun neye denk geldiğini göster"
     }
 }

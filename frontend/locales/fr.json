@@ -1488,6 +1488,7 @@
         "keyClick": "Clic des touches",
         "swipe": "Glisser",
         "track": "Trackpad",
-        "lowQuality": "Qualité réduite"
+        "lowQuality": "Qualité réduite",
+        "hitDebug": "Montrer ce qu'un toucher atteint"
     }
 }

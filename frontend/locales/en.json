@@ -1488,6 +1488,7 @@
         "keyClick": "Key click",
         "swipe": "Swipe",
         "track": "Track",
-        "lowQuality": "Low quality"
+        "lowQuality": "Low quality",
+        "hitDebug": "Show what a tap hits"
     }
 }

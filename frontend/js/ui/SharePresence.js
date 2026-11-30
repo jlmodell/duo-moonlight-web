@@ -143,7 +143,11 @@ export class GuestPresence {
             if (this._people) Toast.info(this._names().join(', '), { durationMs: TOAST_MS });
             btn.blur();
         });
-        this.headerEl.insertBefore(btn, this.beforeEl);
+        if (this.beforeEl && this.headerEl.contains(this.beforeEl)) {
+            this.headerEl.insertBefore(btn, this.beforeEl);
+        } else {
+            this.headerEl.appendChild(btn);
+        }
         this.btn = btn;
         this.refresh();
         this._timer = setInterval(() => {

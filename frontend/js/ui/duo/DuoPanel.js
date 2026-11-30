@@ -95,7 +95,10 @@ export class DuoPanel {
             e.stopPropagation();
             if (this._sheet) this._sheet.toggle();
         });
-        bar.appendChild(gear);
+        const slot = document.createElement('div');
+        slot.className = 'duo-stream-ctrls';
+        bar.append(slot, gear);
+        this.controlSlot = slot;
         const body = document.createElement('div');
         body.className = 'duo-body';
         el.append(bar, body);
@@ -115,6 +118,10 @@ export class DuoPanel {
             onShow: (open) => this._quiet(open),
             onTyping: (next) => {
                 if (this._keyboard) this._keyboard.applyTyping(next);
+            },
+            hitDebug: !!this._sink.hitDebug,
+            onHitDebug: (on) => {
+                if (this._sink.onHitDebug) this._sink.onHitDebug(on);
             },
         });
         this._sheet.mount();
