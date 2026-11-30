@@ -118,14 +118,16 @@ export function capturePadLayout(layout, width, height) {
         if (c.pill) {
             controls[c.id] = { cx: box.cx / w, cy: box.cy / h, w: box.w / w, h: box.h / h };
         } else if (c.kind === 'dpad') {
-            // `arm` is the button diameter over the ring diameter. Saves from
-            // before that field keep the old 0.34 ratio (arm was 0.68 × radius).
+            // `arm` is the button diameter over the cluster. Saves from
+            // before that field keep the old 0.34 ratio.
             controls[c.id] = {
                 cx: box.cx / w,
                 cy: box.cy / h,
                 d: box.w / w,
                 arm: box.w > 0 ? (c.arm || 0) / box.w : 0.34,
             };
+        } else if (c.kind === 'trackpad') {
+            controls[c.id] = { cx: box.cx / w, cy: box.cy / h, w: box.w / w, h: box.h / h };
         } else {
             controls[c.id] = { cx: box.cx / w, cy: box.cy / h, d: box.w / w };
         }
@@ -168,10 +170,16 @@ function placeFromFraction(c, o, width, height) {
         const h = Number(o.h) * height;
         return { ...c, x: cx - w / 2, y: cy - h / 2, w, h };
     }
+    if (c.kind === 'trackpad') {
+        const bw = Number(o.w) * width;
+        const bh = Number(o.h) * height;
+        return { ...c, cx, cy, x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh };
+    }
     if (c.kind === 'dpad') {
         const d = Number(o.d) * width;
         const armRatio = Number.isFinite(Number(o.arm)) ? Number(o.arm) : 0.34;
-        return {
+        const arm = d * armRatio;
+        const next = {
             ...c,
             cx,
             cy,
@@ -180,8 +188,13 @@ function placeFromFraction(c, o, width, height) {
             w: d,
             h: d,
             reach: d / 2,
-            arm: d * armRatio,
+            arm,
         };
+        if (c.shape === 'keys') {
+            next.key = arm;
+            next.gap = Math.max(0, d - arm * 2);
+        }
+        return next;
     }
     const r = (Number(o.d) * width) / 2;
     return { ...c, cx, cy, r, x: cx - r, y: cy - r, w: r * 2, h: r * 2 };
@@ -222,6 +235,17 @@ function setDiameter(c, d) {
         n.y = n.restY - rad;
         return n;
     }
+    if (n.kind === 'trackpad') {
+        const old = Math.max(box.w, box.h) || 1;
+        const scale = d / old;
+        n.w = box.w * scale;
+        n.h = box.h * scale;
+        n.cx = box.cx;
+        n.cy = box.cy;
+        n.x = box.cx - n.w / 2;
+        n.y = box.cy - n.h / 2;
+        return n;
+    }
     if (n.kind === 'dpad') {
         const scale = n.w > 0 ? d / n.w : 1;
         n.w = d;
@@ -232,6 +256,10 @@ function setDiameter(c, d) {
         n.cy = box.cy;
         n.reach = (n.reach || 0) * scale;
         n.arm = (n.arm || 0) * scale;
+        if (n.shape === 'keys') {
+            n.key = (n.key || 0) * scale;
+            n.gap = (n.gap || 0) * scale;
+        }
         return n;
     }
     if (n.pill) {
@@ -257,10 +285,10 @@ function scaleAround(c, ox, oy, scale) {
     const cx = ox + (box.cx - ox) * scale;
     const cy = oy + (box.cy - oy) * scale;
     const moved = shift(c, cx - box.cx, cy - box.cy);
-    if (c.pill) {
+    if (c.pill || c.kind === 'trackpad') {
         const w = Math.max(PAD_GRID * 2, c.w * scale);
         const h = Math.max(PAD_GRID * 2, c.h * scale);
-        return { ...moved, w, h, x: cx - w / 2, y: cy - h / 2 };
+        return { ...moved, w, h, cx, cy, x: cx - w / 2, y: cy - h / 2 };
     }
     const d = Math.max(PAD_GRID * 2, box.w * scale);
     return setDiameter(moved, d);

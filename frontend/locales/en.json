@@ -1489,6 +1489,9 @@
         "swipe": "Swipe",
         "track": "Track",
         "lowQuality": "Low quality",
-        "hitDebug": "Show what a tap hits"
+        "hitDebug": "Show what a tap hits",
+        "trackpad": "Trackpad",
+        "trackpadHint": "tap = click · 2-finger tap = right click",
+        "padHint": "Reset gives the new layout"
     }
 }

@@ -760,6 +760,27 @@ function applyOverrides(controls, overrides, { w, h, d, left, right, top, bottom
 
 /** The buttons a dpad means under a finger, diagonals included. */
 function dpadButtons(c, x, y) {
+    if (c.shape === 'keys') {
+        const key = c.key || c.arm || c.w * 0.34;
+        const gap = Number.isFinite(c.gap) ? c.gap : Math.max(0, c.w - key * 2);
+        const half = key / 2;
+        const off = half + gap / 2;
+        const keys = [
+            [PAD.UP, 0, -1],
+            [PAD.DOWN, 0, 1],
+            [PAD.LEFT, -1, 0],
+            [PAD.RIGHT, 1, 0],
+        ];
+        for (const [button, sx, sy] of keys) {
+            if (
+                Math.abs(x - (c.cx + sx * off)) <= half &&
+                Math.abs(y - (c.cy + sy * off)) <= half
+            ) {
+                return [button];
+            }
+        }
+        return [];
+    }
     const dx = x - c.cx;
     const dy = y - c.cy;
     // The middle says nothing: a thumb resting there presses no direction.
@@ -808,8 +829,13 @@ export function buttonsAt(controls, x, y) {
     }
     if (nearest) return nearest.buttons;
     for (const c of controls) {
-        if (c.kind === 'dpad' && Math.hypot(x - c.cx, y - c.cy) <= c.reach) {
-            return dpadButtons(c, x, y);
+        if (c.kind === 'dpad') {
+            if (c.shape === 'keys') {
+                const hit = dpadButtons(c, x, y);
+                if (hit.length) return hit;
+            } else if (Math.hypot(x - c.cx, y - c.cy) <= c.reach) {
+                return dpadButtons(c, x, y);
+            }
         }
     }
     return null;

@@ -1489,6 +1489,9 @@
         "swipe": "Glisser",
         "track": "Trackpad",
         "lowQuality": "Qualité réduite",
-        "hitDebug": "Montrer ce qu'un toucher atteint"
+        "hitDebug": "Montrer ce qu'un toucher atteint",
+        "trackpad": "Pavé tactile",
+        "trackpadHint": "toucher = clic · toucher à 2 doigts = clic droit",
+        "padHint": "Réinitialiser donne la nouvelle disposition"
     }
 }

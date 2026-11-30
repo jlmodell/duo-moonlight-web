@@ -14,6 +14,7 @@
 import { t } from '../../i18n/i18n.js';
 import { PAD, buttonsAt, stickAt } from '../../stream/TouchPadState.js';
 import { layoutDuoPad, triggerLevel } from './duoLayout.js';
+import { createTrackpadSession } from './duoTrackpad.js';
 import {
     applyPadLayout,
     capturePadLayout,
@@ -35,9 +36,13 @@ export class DuoPadInput {
      * @param {import('../../stream/TouchPadState.js').TouchPadState} state
      * @param {{controls: Array<any>}} layout
      */
-    constructor(state, layout) {
+    constructor(state, layout, onTrack) {
         this._state = state;
         this._controls = layout.controls;
+        this._onTrack = onTrack || null;
+        this._track = createTrackpadSession();
+        /** @type {Set<number>} fingers that belong to the trackpad, not the pad */
+        this._trackIds = new Set();
         /** @type {Map<number, {buttons: number[], side: string|null, trigger: any}>} */
         this._fingers = new Map();
     }
@@ -49,7 +54,12 @@ export class DuoPadInput {
     }
 
     down(id, x, y) {
-        if (this._fingers.has(id)) this.up(id);
+        if (this._fingers.has(id) || this._trackIds.has(id)) this.up(id);
+        if (trackAt(this._controls, x, y)) {
+            this._trackIds.add(id);
+            this._emit(this._track.down(id, x, y));
+            return;
+        }
         const finger = { buttons: [], side: null, trigger: null };
         this._fingers.set(id, finger);
         const trigger = triggerAt(this._controls, x, y);
@@ -68,6 +78,10 @@ export class DuoPadInput {
     }
 
     move(id, x, y) {
+        if (this._trackIds.has(id)) {
+            this._emit(this._track.move(id, x, y));
+            return;
+        }
         const finger = this._fingers.get(id);
         if (!finger) return;
         if (finger.trigger) {
@@ -82,6 +96,11 @@ export class DuoPadInput {
     }
 
     up(id) {
+        if (this._trackIds.has(id)) {
+            this._trackIds.delete(id);
+            this._emit(this._track.up(id));
+            return;
+        }
         const finger = this._fingers.get(id);
         if (!finger) return;
         this._fingers.delete(id);
@@ -91,7 +110,22 @@ export class DuoPadInput {
     }
 
     cancel() {
+        for (const id of Array.from(this._trackIds)) this.up(id);
         for (const id of Array.from(this._fingers.keys())) this.up(id);
+        this._emit(this._track.cancel());
+    }
+
+    /** A tap on the pad trackpad is a left click. The keyboard's tap is not. */
+    _emit(actions) {
+        if (!this._onTrack || !actions || !actions.length) return;
+        const out = [];
+        for (const a of actions) {
+            if (a.type === 'tap') {
+                out.push({ type: 'button', button: 1, down: true });
+                out.push({ type: 'button', button: 1, down: false });
+            } else if (a.type !== 'tracking') out.push(a);
+        }
+        if (out.length) this._onTrack(out);
     }
 
     _hold(finger, buttons) {
@@ -103,6 +137,14 @@ export class DuoPadInput {
         }
         finger.buttons = buttons.slice();
     }
+}
+
+function trackAt(controls, x, y) {
+    for (const c of controls) {
+        if (c.kind !== 'trackpad') continue;
+        if (x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h) return c;
+    }
+    return null;
 }
 
 function triggerAt(controls, x, y) {
@@ -120,12 +162,15 @@ const LABELS = {
     rt: 'RT',
     lb: 'LB',
     rb: 'RB',
-    l3: 'L3',
-    r3: 'R3',
+    l3: 'LS',
+    r3: 'RS',
     a: 'A',
     b: 'B',
     x: 'X',
     y: 'Y',
+    guide: 'SHARE',
+    view: 'VIEW',
+    menu: 'START',
 };
 
 const ICONS = {
@@ -149,6 +194,7 @@ export class DuoPadView {
         this._parent = parent;
         this._state = state;
         this._onChanged = opts.onChanged || null;
+        this._onTrack = opts.onTrack || null;
         this._storage = opts.storage || null;
         this._layout = null;
         this._input = null;
@@ -215,7 +261,7 @@ export class DuoPadView {
                 : store.layouts[this._bucket];
         this._size = { width, height };
         this._layout = applyPadLayout(base, saved, width, height);
-        if (!this._input) this._input = new DuoPadInput(this._state, this._layout);
+        if (!this._input) this._input = new DuoPadInput(this._state, this._layout, this._onTrack);
         else this._input.setLayout(this._layout);
         this._applyOpacity();
         this._draw(this._layout);
@@ -279,13 +325,65 @@ export class DuoPadView {
         this._el.replaceChildren();
         this._rings = {};
         this._fills = {};
-        for (const c of layout.controls) {
+        const tracks = layout.controls.filter((c) => c.kind === 'trackpad');
+        const rest = layout.controls.filter((c) => c.kind !== 'trackpad');
+        for (const c of tracks) this._drawTrack(c);
+        for (const c of rest) {
             if (c.kind === 'stick') this._drawStick(c, layout);
             else if (c.kind === 'dpad') this._drawDpad(c);
             else if (c.kind === 'trigger') this._drawTrigger(c);
             else this._drawButton(c);
         }
+        this._drawHint();
         if (this._editing) this._drawEditChrome();
+    }
+
+    _drawTrack(c) {
+        const el = document.createElement('div');
+        el.className = 'duo-pad-track';
+        el.dataset.control = c.id;
+        const title = document.createElement('div');
+        title.className = 'duo-pad-track-title';
+        title.textContent = t('duo.trackpad');
+        const hint = document.createElement('div');
+        hint.className = 'duo-pad-track-hint';
+        hint.textContent = t('duo.trackpadHint');
+        el.append(title, hint);
+        place(el, c.x, c.y, c.w, c.h);
+        this._el.appendChild(el);
+    }
+
+    _drawHint() {
+        if (!this._storage || this._editing) return;
+        let seen = false;
+        let saved = false;
+        try {
+            seen = this._storage.getItem('mw_duo_pad_hint') === '1';
+            const raw = this._storage.getItem('mw_duo_pad_layout');
+            saved = !!(
+                raw &&
+                JSON.parse(raw).layouts &&
+                Object.keys(JSON.parse(raw).layouts).length
+            );
+        } catch (e) {
+            return;
+        }
+        if (seen || !saved) return;
+        const hint = document.createElement('button');
+        hint.type = 'button';
+        hint.className = 'duo-pad-hint';
+        hint.textContent = t('duo.padHint');
+        hint.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            try {
+                this._storage.setItem('mw_duo_pad_hint', '1');
+            } catch (err) {
+                /* private mode */
+            }
+            hint.remove();
+        });
+        this._el.appendChild(hint);
     }
 
     _drawEditChrome() {
@@ -323,35 +421,40 @@ export class DuoPadView {
             (c.guide ? ' is-guide' : '') +
             (c.edge ? ' is-edge' : '');
         el.dataset.control = c.id;
-        if (ICONS[c.id]) el.innerHTML = ICONS[c.id];
-        else el.textContent = LABELS[c.id] || c.id.toUpperCase();
-        el.style.fontSize = Math.max(13, Math.round(Math.min(c.w, c.h) * 0.38)) + 'px';
+        if (c.face) el.classList.add('is-face', 'is-' + c.face);
+        const word = c.label || LABELS[c.id];
+        if (word) el.textContent = word;
+        else if (ICONS[c.id]) el.innerHTML = ICONS[c.id];
+        else el.textContent = c.id.toUpperCase();
+        const letters = (word || '').length;
+        const scale = letters > 2 ? 0.2 : 0.38;
+        el.style.fontSize =
+            Math.max(letters > 2 ? 8 : 11, Math.round(Math.min(c.w, c.h) * scale)) + 'px';
         place(el, c.x, c.y, c.w, c.h);
         this._el.appendChild(el);
     }
 
     _drawTrigger(c) {
         const el = document.createElement('div');
-        el.className = 'touch-pad-btn duo-trigger';
+        el.className = 'touch-pad-btn duo-trigger is-round';
         el.dataset.control = c.id;
-        const fill = document.createElement('div');
-        fill.className = 'duo-trigger-fill';
-        el.classList.add('is-round');
-        const label = document.createElement('span');
-        label.textContent = LABELS[c.id] || c.id.toUpperCase();
-        el.style.fontSize = Math.max(13, Math.round(Math.min(c.w, c.h) * 0.38)) + 'px';
-        el.append(fill, label);
+        el.textContent = c.label || LABELS[c.id] || c.id.toUpperCase();
+        el.style.fontSize = Math.max(11, Math.round(Math.min(c.w, c.h) * 0.34)) + 'px';
         place(el, c.x, c.y, c.w, c.h);
         this._el.appendChild(el);
-        this._fills[c.button] = fill;
     }
 
     _drawDpad(c) {
         const el = document.createElement('div');
-        el.className = 'touch-pad-dpad';
+        el.className = 'touch-pad-dpad' + (c.shape === 'keys' ? ' is-keys' : '');
         el.dataset.control = c.id;
         place(el, c.x, c.y, c.w, c.h);
-        if (c.arm && c.w) {
+        if (c.shape === 'keys' && c.w) {
+            const key = c.key || c.arm || c.w * 0.34;
+            const gap = Number.isFinite(c.gap) ? c.gap : Math.max(0, c.w - key * 2);
+            el.style.setProperty('--duo-key', (key / c.w) * 100 + '%');
+            el.style.setProperty('--duo-off', ((key / 2 + gap / 2) / c.w) * 100 + '%');
+        } else if (c.arm && c.w) {
             el.style.setProperty('--duo-arm', (c.arm / c.w) * 100 + '%');
             const pitch = (c.arm + 3) / Math.SQRT2;
             el.style.setProperty('--duo-pitch', (pitch / c.w) * 100 + '%');
@@ -385,11 +488,14 @@ export class DuoPadView {
         ring.className = 'touch-pad-ring' + (c.side === 'right' ? ' is-right' : '');
         ring.dataset.control = c.id;
         place(ring, 0, 0, size, size);
-        const inner = document.createElement('div');
-        inner.className = 'touch-pad-ring-inner';
         const knob = document.createElement('div');
         knob.className = 'touch-pad-knob';
-        ring.append(inner, knob);
+        ring.appendChild(knob);
+        for (const dir of ['up', 'right', 'down', 'left']) {
+            const chev = document.createElement('i');
+            chev.className = 'duo-stick-chev is-' + dir;
+            ring.appendChild(chev);
+        }
         this._el.appendChild(ring);
         this._rings[c.side] = { ring, knob, control: c, radius: rad };
         this._drawRing(c.side);
@@ -399,12 +505,21 @@ export class DuoPadView {
         const r = this._rings[side];
         if (!r) return;
         const view = this._state.stickView(side);
-        const x = view ? view.x : r.control.restX;
-        const y = view ? view.y : r.control.restY;
-        r.ring.style.transform = `translate(${x - r.radius}px, ${y - r.radius}px)`;
+        const restX = r.control.restX;
+        const restY = r.control.restY;
+        r.ring.style.transform = `translate(${restX - r.radius}px, ${restY - r.radius}px)`;
         r.ring.classList.toggle('is-held', !!view);
-        const kx = view ? view.kx - x : 0;
-        const ky = view ? view.ky - y : 0;
+        let kx = 0;
+        let ky = 0;
+        if (view) {
+            kx = view.kx - restX;
+            ky = view.ky - restY;
+            const dist = Math.hypot(kx, ky);
+            if (dist > r.radius && dist > 0) {
+                kx *= r.radius / dist;
+                ky *= r.radius / dist;
+            }
+        }
         r.knob.style.transform = `translate(calc(-50% + ${kx}px), calc(-50% + ${ky}px))`;
     }
 
