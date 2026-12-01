@@ -450,6 +450,9 @@
     position: relative;
     flex: 1 1 auto;
     min-height: 0;
+    /* The pad's z-index and its layout stay inside this box, so a drag on the
+       trackpad does not dirty the picture's layer. */
+    contain: layout paint;
 }
 
 .duo-pad-layer {

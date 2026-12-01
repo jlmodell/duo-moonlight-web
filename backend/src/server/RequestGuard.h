@@ -25,6 +25,7 @@
 #include <QPair>
 #include <QSet>
 #include <QString>
+#include <QStringList>
 
 /**
  * Origin/CSRF gates for incoming requests.
@@ -67,10 +68,19 @@ bool isCrossSite(const QMap<QString, QString>& headers);
 bool isWebSocketOriginAllowed(const QString& origin, const QString& hostHeader);
 
 /// Whether @p hostHeader is a name/address this machine legitimately answers
-/// to: loopback, a private LAN address, an mDNS name, or @p publicDomain.
-/// Anything else means we were reached under a name we do not own — the
-/// signature of DNS rebinding — and must not be treated as addressing us.
-bool isTrustedHost(const QString& hostHeader, const QString& publicDomain);
+/// to: loopback, a private LAN address, an mDNS name, @p publicDomain, or one
+/// of @p extraHosts. Anything else means we were reached under a name we do
+/// not own — the signature of DNS rebinding — and must not be treated as
+/// addressing us. An extra name is trusted the way the public domain is: it
+/// stops the rebinding downgrade, and it does not by itself grant the local
+/// privilege (see isLocalHostName).
+bool isTrustedHost(const QString& hostHeader, const QString& publicDomain,
+                   const QStringList& extraHosts = {});
+
+/// Lowercased hostnames from an allowlist (MW_TRUSTED_HOSTS, settings.json
+/// "trusted_hosts"), port stripped. A wildcard, a slash, or a piece with no
+/// dot (other than localhost) is dropped. Exact match only.
+QStringList normalizeTrustedHosts(const QStringList& raw);
 
 /// Whether @p hostHeader can ONLY have been reached from this machine or its
 /// LAN: loopback, a private/link-local address, or an mDNS name. The public
@@ -221,6 +231,9 @@ struct Context
     bool adminKeyOk = false;   ///< request carries the current admin key
     bool adminLocked = false;  ///< launched with --noadmin: nobody administers
     QString publicDomain;      ///< the domain we answer to, "" when none
+    /// Extra names the operator allowlisted. Trusted like publicDomain, and
+    /// never a reason to grant localPrivilege on their own.
+    QStringList trustedHosts;
     /// The request came over the local channel (HttpServer::Arrival::Local),
     /// from a program of this install on this machine. Set by the code that
     /// reads that channel and by nothing a request carries.

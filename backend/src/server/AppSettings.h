@@ -1038,6 +1038,11 @@ public:
     QString domain() const;
     void setDomain(const QString& domain);
 
+    /// Extra hostnames this instance answers to, from settings.json
+    /// "trusted_hosts" (a list, or one comma-separated string). Raw text: the
+    /// caller normalises it. The environment variable is not read here.
+    QStringList trustedHosts() const;
+
     /// Resolved public IP (from STUN or manual entry).
     QString publicIp() const;
     void setPublicIp(const QString& ip);

@@ -58,7 +58,7 @@ export class DuoPadInput {
         if (trackAt(this._controls, x, y)) {
             this._trackIds.add(id);
             this._emit(this._track.down(id, x, y));
-            return;
+            return 'track';
         }
         const finger = { buttons: [], side: null, trigger: null };
         this._fingers.set(id, finger);
@@ -66,47 +66,50 @@ export class DuoPadInput {
         if (trigger) {
             finger.trigger = trigger;
             this._state.setAnalog(trigger.button, triggerLevel(y, trigger));
-            return;
+            return 'pad';
         }
         const buttons = buttonsAt(this._controls, x, y);
         if (buttons && buttons.length) {
             this._hold(finger, buttons);
-            return;
+            return 'pad';
         }
         const zone = stickAt(this._controls, x, y);
         if (zone && this._state.stickDown(zone.side, x, y, zone.radius)) finger.side = zone.side;
+        return 'pad';
     }
 
     move(id, x, y) {
         if (this._trackIds.has(id)) {
             this._emit(this._track.move(id, x, y));
-            return;
+            return 'track';
         }
         const finger = this._fingers.get(id);
-        if (!finger) return;
+        if (!finger) return 'pad';
         if (finger.trigger) {
             this._state.setAnalog(finger.trigger.button, triggerLevel(y, finger.trigger));
-            return;
+            return 'pad';
         }
         if (finger.side) {
             this._state.stickMove(finger.side, x, y);
-            return;
+            return 'pad';
         }
         this._hold(finger, buttonsAt(this._controls, x, y) || []);
+        return 'pad';
     }
 
     up(id) {
         if (this._trackIds.has(id)) {
             this._trackIds.delete(id);
             this._emit(this._track.up(id));
-            return;
+            return 'track';
         }
         const finger = this._fingers.get(id);
-        if (!finger) return;
+        if (!finger) return 'pad';
         this._fingers.delete(id);
         if (finger.trigger) this._state.setAnalog(finger.trigger.button, 0);
         if (finger.side) this._state.stickUp(finger.side);
         this._hold(finger, []);
+        return 'pad';
     }
 
     cancel() {
@@ -212,6 +215,7 @@ export class DuoPadView {
         this._gesture = null;
         this._guides = [];
         this._pointers = new Map();
+        this._rect = null;
         this._hold = null;
         this._suppress = false;
         this._onPointer = (e) => this._pointer(e);
@@ -226,9 +230,13 @@ export class DuoPadView {
         el.className = 'touch-pad is-ignoring duo-pad-layer';
         this._el = el;
         this._parent.appendChild(el);
-        for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) {
+        for (const type of ['pointerdown', 'pointerup', 'pointercancel']) {
             el.addEventListener(type, this._onPointer);
         }
+        // Passive on purpose. preventDefault on pointermove, on a page that is
+        // showing <video>, makes WebKit wait to composite the frame. The pad
+        // already has touch-action: none, so the move does not scroll.
+        el.addEventListener('pointermove', this._onPointer, { passive: true });
         this.relayout();
     }
 
@@ -244,6 +252,7 @@ export class DuoPadView {
 
     relayout() {
         if (!this._el) return;
+        this._rect = null;
         const rect = this._el.getBoundingClientRect();
         const width = rect.width || this._el.clientWidth;
         const height = rect.height || this._el.clientHeight;
@@ -550,13 +559,21 @@ export class DuoPadView {
     }
 
     _local(e) {
-        const rect = this._el.getBoundingClientRect();
-        return [e.clientX - rect.left, e.clientY - rect.top];
+        // One layout read per gesture. Reading it again on every pointermove
+        // forces a style flush, and that flush is what stops the <video> frame
+        // from being presented while a finger is down on the trackpad.
+        if (e.type !== 'pointerdown' && this._rect) {
+            return [e.clientX - this._rect.left, e.clientY - this._rect.top];
+        }
+        this._rect = this._el.getBoundingClientRect();
+        return [e.clientX - this._rect.left, e.clientY - this._rect.top];
     }
 
     _pointer(e) {
         if (!this._input || !this._layout) return;
-        e.preventDefault();
+        // pointermove is a passive listener: preventDefault there is ignored,
+        // and calling it is the WebKit path that freezes a playing video.
+        if (e.type === 'pointerdown' && e.cancelable) e.preventDefault();
         e.stopPropagation();
         const [x, y] = this._local(e);
         if (e.type === 'pointerdown') {
@@ -578,11 +595,16 @@ export class DuoPadView {
         else if (e.type === 'pointermove' && this._hold) {
             if (Math.hypot(x - this._hold.x, y - this._hold.y) > 12) this._clearHold();
         } else if (e.type !== 'pointermove') this._clearHold();
-        if (e.type === 'pointerdown') this._input.down(e.pointerId, x, y);
+        let kind = 'pad';
+        if (e.type === 'pointerdown') kind = this._input.down(e.pointerId, x, y);
         else if (e.type === 'pointermove') {
             if (!e.buttons && e.pointerType === 'mouse') return;
-            this._input.move(e.pointerId, x, y);
-        } else this._input.up(e.pointerId);
+            kind = this._input.move(e.pointerId, x, y);
+        } else kind = this._input.up(e.pointerId);
+        // A trackpad drag changes no button and no stick. Rewriting the pad
+        // DOM on each of those moves is the stall; the mouse events already
+        // went out through onTrack.
+        if (kind === 'track') return;
         this._render();
         if (this._onChanged) this._onChanged();
     }

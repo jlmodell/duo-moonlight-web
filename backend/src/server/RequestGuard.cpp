@@ -19,6 +19,7 @@
 #include "LanHttp.h"
 
 #include <QHostAddress>
+#include <QRegularExpression>
 #include <QStringList>
 #include <QUrl>
 
@@ -187,7 +188,8 @@ bool isLocalHostName(const QString& hostHeader)
     return host.endsWith(QLatin1String(".local"));
 }
 
-bool isTrustedHost(const QString& hostHeader, const QString& publicDomain)
+bool isTrustedHost(const QString& hostHeader, const QString& publicDomain,
+                   const QStringList& extraHosts)
 {
     if (isLocalHostName(hostHeader)) return true;
 
@@ -195,9 +197,38 @@ bool isTrustedHost(const QString& hostHeader, const QString& publicDomain)
     // that way through hairpin NAT, and every remote client arrives under it.
     // This is what stops DNS rebinding: attacker.example re-pointed at
     // 127.0.0.1 still carries its own name in Host and is refused.
+    // An allowlisted name (a Tailscale MagicDNS hostname, a reverse proxy the
+    // operator named) is the same kind of name: we own it, so it is not a
+    // rebinding. It is not a local name, so it still does not prove the peer
+    // is this machine — see the localPrivilege rule in evaluate().
     const QString host = splitAuthority(hostHeader).host;
     const QString domain = splitAuthority(publicDomain).host;
-    return !domain.isEmpty() && host == domain;
+    if (!domain.isEmpty() && host == domain) return true;
+    for (const QString& extra : extraHosts) {
+        const QString name = splitAuthority(extra).host;
+        if (!name.isEmpty() && host == name) return true;
+    }
+    return false;
+}
+
+QStringList normalizeTrustedHosts(const QStringList& raw)
+{
+    QStringList out;
+    const QRegularExpression sep(QStringLiteral("[,\\s]+"));
+    for (const QString& piece : raw) {
+        const QStringList parts = piece.split(sep, Qt::SkipEmptyParts);
+        for (const QString& part : parts) {
+            const QString host = splitAuthority(part).host;
+            // A wildcard would trust every Host a page can send. A token with
+            // no dot is not a hostname we were asked to recognise.
+            if (host.isEmpty() || host.contains(QLatin1Char('*')) ||
+                host.contains(QLatin1Char('/')))
+                continue;
+            if (host != QLatin1String("localhost") && !host.contains(QLatin1Char('.'))) continue;
+            if (!out.contains(host)) out.append(host);
+        }
+    }
+    return out;
 }
 
 bool forwardedByProxy(const QMap<QString, QString>& headers)
@@ -483,7 +514,7 @@ Decision evaluate(const Request& req, const Context& ctx)
     // cross-site test above passes, and the attacker can READ our responses),
     // but the browser still sends the attacker's own name in Host.
     const QString hostHeader = req.headers.value(QStringLiteral("host"));
-    d.hostTrusted = isTrustedHost(hostHeader, ctx.publicDomain);
+    d.hostTrusted = isTrustedHost(hostHeader, ctx.publicDomain, ctx.trustedHosts);
     d.hostUntrusted = ctx.peerLocal && !d.hostTrusted;
 
     // Being reached from this machine is only worth something when the name we

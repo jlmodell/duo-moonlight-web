@@ -44,6 +44,18 @@ services:
       # Defaults; uncomment to move the listeners off the privileged ports.
       # MW_HTTP_PORT: 8080
       # MW_HTTPS_PORT: 8443
+      #
+      # Hostnames this instance answers to, besides loopback, a LAN address,
+      # *.local and settings.json "domain". Comma-separated, exact match, port
+      # ignored. A Tailscale Serve MagicDNS name belongs here: the request
+      # arrives from 127.0.0.1 with that Host, and without the name it is
+      # treated as DNS rebinding (the API still answers, but local privilege
+      # is stripped and the log warns on every poll).
+      #
+      # Trusting a name does NOT grant that privilege, and an unlisted name
+      # stays untrusted. The same list can live in settings.json as
+      # "trusted_hosts".
+      # MW_TRUSTED_HOSTS: modserver.tail46a17.ts.net
 
     # `moonlightweb --status` answers only once the TLS listener is up, so an
     # unhealthy container really is one nothing can connect to.

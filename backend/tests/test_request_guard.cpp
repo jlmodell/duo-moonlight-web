@@ -119,6 +119,17 @@ void run_request_guard_tests()
     // With no domain configured yet, only local names qualify.
     CHECK(isTrustedHost("localhost", ""));
     CHECK(!isTrustedHost("evil.example", ""));
+    // An allowlisted name is ours. A suffix of it is not, and a wildcard is
+    // not a name we will honour.
+    const QStringList allow =
+        normalizeTrustedHosts({"modserver.tail46a17.ts.net:10443", "Not A Host", "*"});
+    CHECK(allow.contains("modserver.tail46a17.ts.net"));
+    CHECK(!allow.contains("*"));
+    CHECK(!allow.contains("not"));
+    CHECK(isTrustedHost("modserver.tail46a17.ts.net:10443", "", allow));
+    CHECK(isTrustedHost("MODSERVER.TAIL46A17.TS.NET", "", allow));
+    CHECK(!isTrustedHost("other.tail46a17.ts.net", "", allow));
+    CHECK(!isTrustedHost("evil.example", "", allow));
 
     SECTION("RequestGuard — machine-local host name (tunnel)");
 
@@ -789,6 +800,47 @@ void run_request_guard_tests()
         // passes: it redeems the host key on the parity redirect.
         c.hostSession = true;
         CHECK(evaluate(r, c).hostMachine);
+    }
+
+    // Tailscale Serve (and any TLS terminator on loopback) presents the
+    // MagicDNS name with a loopback peer. Naming that host trusts it the way
+    // the public domain is trusted, and still does not hand out the local
+    // privilege. A name that was not listed keeps the rebinding downgrade.
+    {
+        Request r;
+        r.method = "GET";
+        r.path = "/api/hosts";
+        r.headers = hdr(
+            {{"sec-fetch-site", "same-origin"}, {"host", "modserver.tail46a17.ts.net:10443"}});
+        Context c;
+        c.peerLocal = true;
+        c.trustedHosts = {"modserver.tail46a17.ts.net"};
+        const Decision d = evaluate(r, c);
+        CHECK(d.outcome == Outcome::Allow);
+        CHECK(d.hostTrusted);
+        CHECK(!d.hostUntrusted);
+        CHECK(!d.localPrivilege);
+        CHECK(!d.hostMachine);
+
+        r.headers = hdr({{"sec-fetch-site", "same-origin"},
+                         {"host", "modserver.tail46a17.ts.net:10443"},
+                         {"x-forwarded-for", "100.64.0.2"}});
+        const Decision proxied = evaluate(r, c);
+        CHECK(proxied.hostTrusted);
+        CHECK(!proxied.localPrivilege);
+
+        r.headers = hdr({{"sec-fetch-site", "same-origin"}, {"host", "evil.example:10443"}});
+        const Decision stranger = evaluate(r, c);
+        CHECK(!stranger.hostTrusted);
+        CHECK(stranger.hostUntrusted);
+        CHECK(!stranger.localPrivilege);
+
+        c.trustedHosts = {"tail46a17.ts.net"};
+        r.headers =
+            hdr({{"sec-fetch-site", "same-origin"}, {"host", "modserver.tail46a17.ts.net"}});
+        const Decision suffix = evaluate(r, c);
+        CHECK(!suffix.hostTrusted);
+        CHECK(suffix.hostUntrusted);
     }
 
     // Static files are never gated: a cross-site load of the app shell (or a
