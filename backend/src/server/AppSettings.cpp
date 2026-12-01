@@ -1854,6 +1854,20 @@ void AppSettings::setDomain(const QString& domain)
     writeAll(obj);
 }
 
+QStringList AppSettings::trustedHosts() const
+{
+    const QJsonValue raw = readAll().value(QStringLiteral("trusted_hosts"));
+    QStringList out;
+    if (raw.isArray()) {
+        for (const QJsonValue& v : raw.toArray()) {
+            if (v.isString()) out.append(v.toString());
+        }
+    } else if (raw.isString()) {
+        out.append(raw.toString());
+    }
+    return out;
+}
+
 QString AppSettings::publicIp() const
 {
     QJsonObject obj = readAll();

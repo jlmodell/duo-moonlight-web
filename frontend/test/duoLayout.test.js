@@ -575,6 +575,65 @@ describe('pad editor', () => {
         view.destroy();
         host.remove();
     });
+
+    it('drags the trackpad without reading layout on every move, and sends no absolute point', () => {
+        const host = document.createElement('div');
+        document.body.appendChild(host);
+        const state = new TouchPadState();
+        const changes = [];
+        const actions = [];
+        const view = new DuoPadView(host, state, {
+            storage: memory(),
+            onChanged: () => changes.push(1),
+            onTrack: (list) => actions.push(...list),
+        });
+        view.mount();
+        const layer = host.querySelector('.duo-pad-layer');
+        let reads = 0;
+        layer.getBoundingClientRect = () => {
+            reads += 1;
+            return {
+                width: 393,
+                height: 196,
+                left: 0,
+                top: 0,
+                right: 393,
+                bottom: 196,
+            };
+        };
+        view.relayout();
+        reads = 0;
+        const track = layoutDuoPad({ width: 393, height: 196 }).controls.find(
+            (c) => c.id === 'trackpad',
+        );
+        const fire = (type, x, y) => {
+            const ev = new MouseEvent(type, {
+                bubbles: true,
+                cancelable: true,
+                clientX: x,
+                clientY: y,
+            });
+            Object.defineProperty(ev, 'pointerId', { value: 7 });
+            Object.defineProperty(ev, 'pointerType', { value: 'touch' });
+            Object.defineProperty(ev, 'buttons', { value: type === 'pointerup' ? 0 : 1 });
+            layer.dispatchEvent(ev);
+        };
+        fire('pointerdown', track.cx, track.cy);
+        fire('pointermove', track.cx + 12, track.cy + 4);
+        fire('pointermove', track.cx + 20, track.cy + 9);
+        fire('pointerup', track.cx + 20, track.cy + 9);
+        expect(reads).toBe(1);
+        expect(changes).toEqual([]);
+        expect(actions.some((a) => a.type === 'abs')).toBe(false);
+        expect(actions.some((a) => a.type === 'move' && a.dx === 12 && a.dy === 4)).toBe(true);
+        expect(actions.some((a) => a.type === 'mousemove' && 'x' in a)).toBe(false);
+        const a = layoutDuoPad({ width: 393, height: 196 }).controls.find((c) => c.id === 'a');
+        fire('pointerdown', a.cx, a.cy);
+        expect(state.buttons[PAD.A].pressed).toBe(true);
+        expect(changes.length).toBeGreaterThan(0);
+        view.destroy();
+        host.remove();
+    });
 });
 
 describe('bottom panel', () => {

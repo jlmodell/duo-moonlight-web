@@ -47,6 +47,10 @@ services:
       # SSDP multicast does not reach the router from here; skip the discovery
       # instead of waiting for it to time out on every start.
       MW_UPNP: 0
+      # Extra hostnames this instance answers to (Tailscale MagicDNS, a
+      # reverse proxy). Exact match. Does not grant local privilege; an
+      # unlisted name stays untrusted. See docker-compose.yml.
+      # MW_TRUSTED_HOSTS: modserver.tail46a17.ts.net
 
     cap_drop: ["ALL"]
 

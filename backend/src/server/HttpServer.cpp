@@ -24,6 +24,7 @@
 #include "StaticFileHandler.h"
 #include "server/AuthManager.h"
 #include "server/AppLinks.h"
+#include "server/AppSettings.h"
 #include "server/HomeScreenShell.h"
 #include "server/LanHttp.h"
 #include "server/LocalChannel.h"
@@ -1125,6 +1126,31 @@ void HttpServer::onDisconnected()
     }
 }
 
+// Names the operator said are this instance (MW_TRUSTED_HOSTS and
+// settings.json "trusted_hosts"). Cached on the file's mtime so a request
+// does not re-read settings.json; a restart is not required after an edit.
+QStringList trustedHostsNow()
+{
+    const QString env = QString::fromUtf8(qgetenv("MW_TRUSTED_HOSTS"));
+    const AppSettings settings;
+    const QString path = settings.filePath();
+    const qint64 mtime =
+        QFileInfo::exists(path) ? QFileInfo(path).lastModified().toMSecsSinceEpoch() : 0;
+    static QString cachedEnv;
+    static qint64 cachedMtime = -1;
+    static QString cachedPath;
+    static QStringList cached;
+    if (env == cachedEnv && mtime == cachedMtime && path == cachedPath) return cached;
+
+    QStringList raw = settings.trustedHosts();
+    if (!env.trimmed().isEmpty()) raw.prepend(env);
+    cached = RequestGuard::normalizeTrustedHosts(raw);
+    cachedEnv = env;
+    cachedMtime = mtime;
+    cachedPath = path;
+    return cached;
+}
+
 void HttpServer::processRequest(QTcpSocket* socket, const QByteArray& requestData)
 {
     HttpRequest req = HttpParser::parse(requestData);
@@ -1420,6 +1446,7 @@ void HttpServer::serveRequest(HttpRequest req, Arrival arrival, ResponseCallback
     // password unlock, which judged that on the ICE address before promoting.
     ctx.adminKeyOk = (!viaTunnel || tunnelHost || ctx.adminSession) && adminKeyMatches(req);
     ctx.publicDomain = m_Certs.domain();
+    ctx.trustedHosts = trustedHostsNow();
     ctx.adminLocked = m_AdminLocked;
     ctx.localChannel = viaLocal;
 
@@ -2205,6 +2232,7 @@ void HttpServer::serveLanHttp(HttpRequest req, ResponseCallback respond)
     // HTTPS, with none of its privileges in the context.
     RequestGuard::Context ctx;
     ctx.publicDomain = m_Certs.domain();
+    ctx.trustedHosts = trustedHostsNow();
     ctx.adminLocked = m_AdminLocked;
     const RequestGuard::Decision decision =
         RequestGuard::evaluate(RequestGuard::describe(req), ctx);

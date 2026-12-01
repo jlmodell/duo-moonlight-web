@@ -27,8 +27,15 @@
 function duoPictureTouch(view, e) {
     if (!view._duo || !view._duo.active()) return false;
     const target = /** @type {Element} */ (e.target);
-    if (target && target.closest && target.closest('button, .stream-header, .duo-panel'))
-        return false;
+    // Header and panel buttons keep the normal path so Stop and the mode tabs
+    // still click.
+    if (target && target.closest && target.closest('button, .stream-header')) return false;
+    // The bottom panel owns this finger. Returning false used to let the
+    // overlay's trackpad run it: that path places the host cursor from the
+    // middle of the frame and then clicks. Swallow it, and do not
+    // preventDefault — this listener sits on an ancestor of <video>, and
+    // cancelling the touch there is what makes WebKit stop presenting frames.
+    if (target && target.closest && target.closest('.duo-panel')) return true;
     e.preventDefault();
     return true;
 }
@@ -614,13 +621,18 @@ export class StreamViewTouch {
      * @this {StreamViewInstance}
      */
     handleTouchEnd(e) {
-        if (
-            this._duo &&
-            this._duo.active() &&
-            !(e.target.closest && e.target.closest('button, #stream-stats-overlay'))
-        ) {
-            e.preventDefault();
-            return;
+        if (this._duo && this._duo.active()) {
+            const target = e.target;
+            const closest = target && target.closest;
+            const ui = closest && closest.call(target, 'button, #stream-stats-overlay');
+            const panel = closest && closest.call(target, '.duo-panel');
+            // Same rule as duoPictureTouch: a pad finger is not the picture's
+            // trackpad, and preventDefault on this overlay stalls <video>.
+            if (panel && !ui) return;
+            if (!ui) {
+                e.preventDefault();
+                return;
+            }
         }
         // UI buttons / stats card: suppress the browser's synthetic click — it
         // hit-tests at dispatch time, so a tap that tears the stream view down
