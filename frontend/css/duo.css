@@ -690,7 +690,7 @@
 .duo-pad-layer .touch-pad-dpad.is-keys .touch-pad-dpad-arm {
     width: var(--duo-key, 40%);
     height: var(--duo-key, 40%);
-    border-radius: 28%;
+    border-radius: var(--duo-key-radius, 28%);
 }
 
 .duo-pad-layer .touch-pad-dpad.is-keys .arm-up {

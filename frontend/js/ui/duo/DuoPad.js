@@ -13,7 +13,7 @@
 
 import { t } from '../../i18n/i18n.js';
 import { PAD, buttonsAt, stickAt } from '../../stream/TouchPadState.js';
-import { layoutDuoPad, triggerLevel } from './duoLayout.js';
+import { DUO_DPAD_CORNER, layoutDuoPad, triggerLevel } from './duoLayout.js';
 import { createTrackpadSession } from './duoTrackpad.js';
 import {
     applyPadLayout,
@@ -454,6 +454,7 @@ export class DuoPadView {
             const gap = Number.isFinite(c.gap) ? c.gap : Math.max(0, c.w - key * 2);
             el.style.setProperty('--duo-key', (key / c.w) * 100 + '%');
             el.style.setProperty('--duo-off', ((key / 2 + gap / 2) / c.w) * 100 + '%');
+            el.style.setProperty('--duo-key-radius', DUO_DPAD_CORNER * 100 + '%');
         } else if (c.arm && c.w) {
             el.style.setProperty('--duo-arm', (c.arm / c.w) * 100 + '%');
             const pitch = (c.arm + 3) / Math.SQRT2;

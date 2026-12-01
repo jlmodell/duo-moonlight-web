@@ -771,15 +771,22 @@ function dpadButtons(c, x, y) {
             [PAD.LEFT, -1, 0],
             [PAD.RIGHT, 1, 0],
         ];
+        const held = [];
         for (const [button, sx, sy] of keys) {
             if (
                 Math.abs(x - (c.cx + sx * off)) <= half &&
                 Math.abs(y - (c.cy + sy * off)) <= half
             ) {
-                return [button];
+                held.push(button);
             }
         }
-        return [];
+        // The whole key is that direction. A finger in two keys (their
+        // corners) is the diagonal. Outside the keys, the cluster still
+        // answers in eight directions, the way the cross did.
+        if (held.length) return held;
+        const dx = x - c.cx;
+        const dy = y - c.cy;
+        if (Math.hypot(dx, dy) > off + half) return [];
     }
     const dx = x - c.cx;
     const dy = y - c.cy;

@@ -346,10 +346,26 @@ export function duoPadIds() {
  */
 const PAD_MIN_PX = 40;
 /**
- * Gap between facing d-pad keys, as a fraction of one key. Large enough that
- * the rounded squares do not meet at the corners.
+ * Corner radius of a d-pad key, as a fraction of the key. Matches the
+ * border-radius DuoPad paints (`--duo-key-radius`).
  */
-const DPAD_GAP_RATIO = 0.55;
+export const DUO_DPAD_CORNER = 0.28;
+/**
+ * Clear space between the rounded corners of neighbouring d-pad keys, as a
+ * percent of the panel width. About 1mm on the Duo's open pad.
+ */
+const DPAD_CORNER_GAP_PCT = 1.2;
+
+/**
+ * Centre offset of one key from the cluster centre, so the quarter-circle
+ * corners of diagonal neighbours sit `cornerGap` apart.
+ * @param {number} key
+ * @param {number} cornerGap
+ */
+export function dpadKeyOffset(key, cornerGap) {
+    const rad = DUO_DPAD_CORNER * key;
+    return key - 2 * rad + (cornerGap + 2 * rad) / Math.SQRT2;
+}
 
 export function layoutDuoPad({ width, height }) {
     const w = Math.max(1, width);
@@ -377,7 +393,10 @@ function placePad(w, h, scale) {
     const dFace = px(8.5, w, scale, true);
     const pitch = Math.max(px(9.3, w, scale, false), dFace + 3 * scale);
     const dKey = px(6.6, w, scale, true);
-    const keyGap = dKey * DPAD_GAP_RATIO;
+    // The 1.2% gap is between the rounded corners. The facing edges sit
+    // further apart, which is what keeps those corners from meeting.
+    const off = dpadKeyOffset(dKey, px(DPAD_CORNER_GAP_PCT, w, scale, false));
+    const keyGap = Math.max(0, 2 * off - dKey);
     const trackW = px(28.8, w, scale, false);
     const trackH = px(32, h, scale, false);
 

@@ -179,11 +179,15 @@ describe('bottom-half Xbox pad', () => {
         expect(byId.b.cx - byId.x.cx).toBeCloseTo(1024 * 0.093 * 2, 0);
         expect(byId.dpad.key).toBeCloseTo(1024 * 0.066, 0);
         expect(byId.dpad.shape).toBe('keys');
+        expect(cornerGap(byId.dpad)).toBeCloseTo(1024 * 0.012, 0);
         expect(byId.trackpad.w).toBeCloseTo(1024 * 0.288, 0);
         expect(byId.trackpad.h).toBeCloseTo(494 * 0.32, 0);
         expect(byId.lb.r * 2).toBeGreaterThanOrEqual(40);
         assertPadClear(layout, 1024, 494);
         const phone = layoutDuoPad({ width: 390, height: 200 });
+        const phonePad = phone.controls.find((c) => c.id === 'dpad');
+        expect(cornerGap(phonePad)).toBeGreaterThan(0);
+        expect(cornerGap(phonePad)).toBeLessThan(cornerGap(byId.dpad));
         assertPadClear(phone, 390, 200);
     });
 
@@ -219,14 +223,19 @@ describe('bottom-half Xbox pad', () => {
             { type: 'button', button: 1, down: true },
             { type: 'button', button: 1, down: false },
         ]);
-        const key = up.key / 2;
         const off = up.key / 2 + up.gap / 2;
         pad.down(4, up.cx, up.cy - off);
         expect(state.buttons[PAD.UP].pressed).toBe(true);
+        expect(state.buttons[PAD.RIGHT].pressed).toBe(false);
         pad.down(5, up.cx, up.cy);
         expect(state.buttons[PAD.DOWN].pressed).toBe(false);
         expect(state.buttons[PAD.UP].pressed).toBe(true);
-        void key;
+        const rad = up.key * 0.28;
+        const gapX = up.cx + (off - up.key + 2 * rad) / 2;
+        const gapY = up.cy + (-off + up.key - 2 * rad) / 2;
+        pad.down(6, gapX, gapY);
+        expect(state.buttons[PAD.UP].pressed).toBe(true);
+        expect(state.buttons[PAD.RIGHT].pressed).toBe(true);
     });
 
     it('holds a stick and a face button at the same time, and feathers LT', () => {
@@ -704,6 +713,14 @@ describe('trackpad gain and the shared stream settings', () => {
         ).toBe('auto');
     });
 });
+
+/** Clear distance between the rounded corners of two diagonal d-pad keys. */
+function cornerGap(dpad) {
+    const key = dpad.key;
+    const rad = key * 0.28;
+    const off = key / 2 + dpad.gap / 2;
+    return (off - key + 2 * rad) * Math.SQRT2 - 2 * rad;
+}
 
 function assertPadClear(layout, width, height) {
     const shapes = [];
