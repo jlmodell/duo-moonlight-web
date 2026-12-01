@@ -624,11 +624,7 @@
 }
 
 .duo-pad-layer {
-    background-color: #070b10;
-    background-image:
-        linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
-    background-size: 22px 22px;
+    background: #000;
 }
 
 .duo-pad-layer.is-editing {
@@ -681,8 +677,7 @@
 
 .duo-pad-layer .touch-pad-dpad {
     background: transparent;
-    border: 1.5px dashed rgba(255, 255, 255, 0.55);
-    border-radius: 50%;
+    border: none;
     box-sizing: border-box;
 }
 
@@ -690,6 +685,36 @@
     width: var(--duo-arm, 30%);
     height: var(--duo-arm, 30%);
     border-radius: 50%;
+}
+
+.duo-pad-layer .touch-pad-dpad.is-keys .touch-pad-dpad-arm {
+    width: var(--duo-key, 40%);
+    height: var(--duo-key, 40%);
+    border-radius: var(--duo-key-radius, 28%);
+}
+
+.duo-pad-layer .touch-pad-dpad.is-keys .arm-up {
+    left: calc(50% - var(--duo-key, 40%) / 2);
+    top: calc(50% - var(--duo-off, 30%) - var(--duo-key, 40%) / 2);
+    bottom: auto;
+}
+
+.duo-pad-layer .touch-pad-dpad.is-keys .arm-down {
+    left: calc(50% - var(--duo-key, 40%) / 2);
+    top: calc(50% + var(--duo-off, 30%) - var(--duo-key, 40%) / 2);
+    bottom: auto;
+}
+
+.duo-pad-layer .touch-pad-dpad.is-keys .arm-left {
+    top: calc(50% - var(--duo-key, 40%) / 2);
+    left: calc(50% - var(--duo-off, 30%) - var(--duo-key, 40%) / 2);
+    right: auto;
+}
+
+.duo-pad-layer .touch-pad-dpad.is-keys .arm-right {
+    top: calc(50% - var(--duo-key, 40%) / 2);
+    left: calc(50% + var(--duo-off, 30%) - var(--duo-key, 40%) / 2);
+    right: auto;
 }
 
 .duo-pad-layer .touch-pad-dpad-arm.arm-up {
@@ -720,23 +745,139 @@
     box-shadow: none;
 }
 
-.duo-pad-layer .touch-pad-ring-inner {
-    position: absolute;
-    left: 22%;
-    top: 22%;
-    width: 56%;
-    height: 56%;
-    border: 1.5px solid rgba(255, 255, 255, 0.4);
-    border-radius: 50%;
-    box-sizing: border-box;
-    pointer-events: none;
+.duo-pad-layer .touch-pad-knob {
+    width: 50%;
+    height: 50%;
+    background: #9a9a9a;
+    box-shadow: none;
 }
 
-.duo-pad-layer .touch-pad-knob {
-    width: 48%;
-    height: 48%;
-    background: #d8d8d8;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+.duo-stick-chev {
+    position: absolute;
+    width: 0;
+    height: 0;
+    border-style: solid;
+    pointer-events: none;
+    opacity: 0.85;
+}
+
+.duo-stick-chev.is-up {
+    left: 50%;
+    top: 7%;
+    transform: translateX(-50%);
+    border-width: 0 5px 7px;
+    border-color: transparent transparent rgba(255, 255, 255, 0.9);
+}
+
+.duo-stick-chev.is-down {
+    left: 50%;
+    bottom: 7%;
+    transform: translateX(-50%);
+    border-width: 7px 5px 0;
+    border-color: rgba(255, 255, 255, 0.9) transparent transparent;
+}
+
+.duo-stick-chev.is-left {
+    top: 50%;
+    left: 7%;
+    transform: translateY(-50%);
+    border-width: 5px 7px 5px 0;
+    border-color: transparent rgba(255, 255, 255, 0.9) transparent transparent;
+}
+
+.duo-stick-chev.is-right {
+    top: 50%;
+    right: 7%;
+    transform: translateY(-50%);
+    border-width: 5px 0 5px 7px;
+    border-color: transparent transparent transparent rgba(255, 255, 255, 0.9);
+}
+
+.duo-pad-layer .touch-pad-btn.is-face.is-y {
+    border-color: #e6b325;
+    color: #e6b325;
+}
+
+.duo-pad-layer .touch-pad-btn.is-face.is-x {
+    border-color: #4c8dff;
+    color: #4c8dff;
+}
+
+.duo-pad-layer .touch-pad-btn.is-face.is-b {
+    border-color: #e07a68;
+    color: #e07a68;
+}
+
+.duo-pad-layer .touch-pad-btn.is-face.is-a {
+    border-color: #3dcc6e;
+    color: #3dcc6e;
+}
+
+.duo-pad-layer .touch-pad-btn.is-face.is-down {
+    color: #111;
+}
+
+.duo-pad-track {
+    position: absolute;
+    box-sizing: border-box;
+    container-type: size;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    overflow: hidden;
+    border: 1.5px solid rgba(232, 146, 58, 0.9);
+    border-radius: 16px;
+    background: rgba(0, 0, 0, 0.28);
+    color: rgba(255, 255, 255, 0.78);
+    text-align: center;
+    pointer-events: none;
+    padding: 8px;
+}
+
+.duo-pad-track-title {
+    font-weight: 600;
+    font-size: 18px;
+    letter-spacing: 0.01em;
+}
+
+.duo-pad-track-hint {
+    font-size: 12px;
+    line-height: 1.25;
+    opacity: 0.7;
+}
+
+/* A phone-height pad cannot hold both lines. Keep the name, drop the hint. */
+@container (max-height: 72px) {
+    .duo-pad-track {
+        gap: 0;
+        padding: 2px;
+    }
+
+    .duo-pad-track-title {
+        font-size: 11px;
+    }
+
+    .duo-pad-track-hint {
+        display: none;
+    }
+}
+
+.duo-pad-hint {
+    position: absolute;
+    left: 50%;
+    bottom: 8px;
+    transform: translateX(-50%);
+    z-index: 5;
+    max-width: 80%;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 999px;
+    background: rgba(12, 16, 20, 0.88);
+    color: #fff;
+    font: 600 12px/1.2 inherit;
+    padding: 6px 12px;
+    cursor: pointer;
 }
 
 .duo-pad-layer .touch-pad-ring.is-held {

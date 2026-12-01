@@ -322,6 +322,7 @@ const REQUIRED = [
     'y',
     'stick-left',
     'stick-right',
+    'trackpad',
 ];
 
 /** Ids the bottom-half pad always has. */
@@ -330,358 +331,235 @@ export function duoPadIds() {
 }
 
 /**
- * Xbox-style pad for the bottom pane, matching the reference portrait.
+ * Default pad for the bottom pane, matching the approved mockup.
  *
- * Top row: LT, LB, then View / Guide / Menu in the gap, then RB, RT. The
- * outer pair are the analog triggers and the inner pair the bumpers.
- * Middle: the left stick (full travel ring) on the left, the same size as the
- * right stick or a little larger, and ABXY on the right at about the
- * shoulder-button size.
- * Bottom: L3, the d-pad at 35% of the width, the right stick at 65%, R3.
- * Each d-pad direction is a circle the same size as one ABXY button, in the
- * same diamond, and shrinks only when that diamond would leave the pane.
- * That swap — stick above, d-pad below it and offset toward centre — is the
- * Xbox arrangement. Every stick `radius` is the travel radius
- * `stickFromFinger` uses, and the ring is drawn at that radius.
- * Shoulder buttons want about 64–70px on a 393-wide pane and shrink to fit
- * a short panel. ABXY matches them, then shrinks only enough to clear RB, RT
- * and R3.
+ * Centres are percentages of the panel. Diameters are percentages of the
+ * width, except the trackpad's height, which is a percentage of the height.
+ * The layout is mirrored across the vertical centre. Buttons want at least
+ * about 40px; on a panel too small for that they scale down together so
+ * nothing leaves the pane or overlaps. Reset draws this. A saved layout is
+ * applied on top and is not rewritten here.
+ *
+ * SHARE is the guide button (the virtual Xbox pad's capture/guide bit).
+ * VIEW is Back/Select. START is Menu.
  * @param {{width: number, height: number}} box
  */
-function diamondClears(cx, cy, face, pitch, obstacles, margin, width, height) {
-    const pts = [
-        [cx, cy - pitch],
-        [cx, cy + pitch],
-        [cx - pitch, cy],
-        [cx + pitch, cy],
-    ];
-    const gap = 3;
-    for (const [x, y] of pts) {
-        if (x - face < margin || y - face < margin) return false;
-        if (x + face > width - margin || y + face > height - margin) return false;
-        for (const o of obstacles) {
-            if (o.r) {
-                if (Math.hypot(x - o.cx, y - o.cy) < face + o.r + gap - 0.01) return false;
-            } else {
-                const ex = o.x - gap;
-                const ey = o.y - gap;
-                const nx = Math.max(ex, Math.min(x, ex + o.w + gap * 2));
-                const ny = Math.max(ey, Math.min(y, ey + o.h + gap * 2));
-                if (Math.hypot(x - nx, y - ny) + 0.01 < face) return false;
-            }
-        }
-    }
-    return true;
-}
+const PAD_MIN_PX = 40;
+/**
+ * Corner radius of a d-pad key, as a fraction of the key. Matches the
+ * border-radius DuoPad paints (`--duo-key-radius`).
+ */
+export const DUO_DPAD_CORNER = 0.28;
+/**
+ * Clear space between the rounded corners of neighbouring d-pad keys, as a
+ * percent of the panel width. About 1mm on the Duo's open pad.
+ */
+const DPAD_CORNER_GAP_PCT = 1.2;
 
 /**
- * Four circles the same size as one ABXY button, packed as that diamond
- * inside the dashed ring. `room` is the largest ring radius the bottom row
- * can hold. The buttons shrink together when the diamond does not fit.
- * @param {number} faceR
- * @param {number} room
+ * Centre offset of one key from the cluster centre, so the quarter-circle
+ * corners of diagonal neighbours sit `cornerGap` apart.
+ * @param {number} key
+ * @param {number} cornerGap
  */
-function fitDpadDiamond(faceR, room) {
-    const solve = (r) => {
-        const pitch = (r * 2 + 3) / Math.SQRT2;
-        return { pitch, need: pitch + r + 4 };
-    };
-    let armR = faceR;
-    let fit = solve(armR);
-    while (fit.need > room + 0.75 && armR > 8) {
-        armR *= 0.97;
-        fit = solve(armR);
-    }
-    if (fit.need > room) {
-        const k = 2 / Math.SQRT2 + 1;
-        armR = Math.max(6, (room - 4 - 3 / Math.SQRT2) / k);
-        fit = solve(armR);
-    }
-    return { arm: armR * 2, ring: Math.max(14, Math.min(room, fit.need)) };
-}
-
-/** Largest d-pad button radius whose diamond still fits in `room`. */
-function maxDpadButtonR(room) {
-    const k = 2 / Math.SQRT2 + 1;
-    return Math.max(6, (room - 4 - 3 / Math.SQRT2) / k);
+export function dpadKeyOffset(key, cornerGap) {
+    const rad = DUO_DPAD_CORNER * key;
+    return key - 2 * rad + (cornerGap + 2 * rad) / Math.SQRT2;
 }
 
 export function layoutDuoPad({ width, height }) {
     const w = Math.max(1, width);
     const h = Math.max(1, height);
-    const margin = 3;
-    const gap = 4;
-    const usableH = Math.max(48, h - margin * 2 - gap * 2);
-
-    let btn = Math.min(70, w * 0.168);
-    let pillH = Math.min(btn * 0.58, 30);
-    let pillW = pillH * 1.7;
-    let guideR = pillH * 0.58;
-    let clusterW = pillW * 2 + guideR * 2 + gap * 2;
-    const shoulderBudget = w - margin * 2 - gap * 4 - clusterW;
-    btn = Math.min(btn, Math.max(26, shoulderBudget / 4));
-
-    // On a short pane the top band stays 30%. On a tall one the shoulders
-    // don't need that much, and the spare height goes to the d-pad.
-    let topH = usableH * 0.3;
-    let midH = usableH * 0.38;
-    let botH = usableH - topH - midH;
-    if (topH > btn + 16) {
-        topH = btn + 16;
-        const rest = usableH - topH;
-        midH = rest * 0.4;
-        botH = rest - midH;
+    let scale = 1;
+    let layout = placePad(w, h, scale);
+    for (let i = 0; i < 48 && !padFits(layout, w, h); i++) {
+        scale *= 0.96;
+        layout = placePad(w, h, scale);
     }
+    return layout;
+}
 
-    const l3R = Math.min(btn * 0.46, botH / 2);
-    const l3Cx = margin + l3R;
-    const r3Cx = w - margin - l3R;
-    const dpadCx = w * 0.35;
-    const rightCx = w * 0.65;
-    let dpadR = Math.min(botH / 2, dpadCx - (l3Cx + l3R) - gap);
-    let rightR = Math.min(botH / 2, r3Cx - l3R - gap - rightCx);
-    const between = rightCx - dpadCx - gap;
-    if (dpadR + rightR > between) {
-        const spare = between / (dpadR + rightR);
-        dpadR *= spare;
-        rightR *= spare;
-    }
-    dpadR = Math.max(14, dpadR);
-    rightR = Math.max(14, rightR);
-    // A stick as tall as the whole bottom band crowds out the d-pad diamond
-    // and the left stick above it. Cap it so both still fit.
-    const stickCap = Math.min(botH / 2, midH * 0.46);
-    rightR = Math.min(rightR, Math.max(28, stickCap));
+function px(pct, basis, scale, floor) {
+    const raw = (pct / 100) * basis * scale;
+    return floor ? Math.max(PAD_MIN_PX * scale, raw) : raw;
+}
 
-    const topCy = margin + topH / 2;
-    const ltCx = margin + btn / 2;
-    const lbCx = ltCx + btn + gap;
-    const rtCx = w - margin - btn / 2;
-    const rbCx = rtCx - btn - gap;
-    const slotL = lbCx + btn / 2 + gap;
-    const slotR = rbCx - btn / 2 - gap;
-    const slot = Math.max(20, slotR - slotL);
-    if (clusterW > slot) {
-        const k = slot / clusterW;
-        pillW *= k;
-        pillH *= k;
-        guideR *= k;
-        clusterW = slot;
-    }
-    const clusterCx = (slotL + slotR) / 2;
-    const viewCx = clusterCx - clusterW / 2 + pillW / 2;
-    const guideCx = clusterCx;
-    const menuCx = clusterCx + clusterW / 2 - pillW / 2;
-
-    const midTop = margin + topH + gap;
-    const midCy = midTop + midH / 2;
-    const botCy = h - margin - botH / 2;
-
-    // ABXY matches a shoulder circle. The diamond is centred in the
-    // middle-right of the pane and shrinks only until it clears the shoulders,
-    // R3 and the other controls. Pitch keeps a 3px gap on the diagonal.
-    const obstacles = [
-        { cx: ltCx, cy: topCy, r: btn / 2 },
-        { cx: lbCx, cy: topCy, r: btn / 2 },
-        { cx: rbCx, cy: topCy, r: btn / 2 },
-        { cx: rtCx, cy: topCy, r: btn / 2 },
-        { cx: guideCx, cy: topCy, r: guideR },
-        { cx: l3Cx, cy: botCy, r: l3R },
-        { cx: r3Cx, cy: botCy, r: l3R },
-        { cx: rightCx, cy: botCy, r: rightR },
-        { cx: dpadCx, cy: botCy, r: dpadR },
-        { x: viewCx - pillW / 2, y: topCy - pillH / 2, w: pillW, h: pillH },
-        { x: menuCx - pillW / 2, y: topCy - pillH / 2, w: pillW, h: pillH },
-    ];
-    // Match the d-pad when the bottom row can hold nearly a shoulder-sized
-    // diamond. A short pane cannot, and ABXY stays at the shoulder size.
-    const dpadCap = maxDpadButtonR(dpadR);
-    let face = btn / 2;
-    if (dpadCap < face && dpadCap >= face * 0.85) face = dpadCap;
-    let pitch = (face * 2 + 3) / Math.SQRT2;
-    let faceCx = w * 0.78;
-    let faceCy = midCy;
-    let placed = false;
-    while (face >= 16) {
-        pitch = (face * 2 + 3) / Math.SQRT2;
-        const half = pitch + face;
-        const x0 = Math.max(w * 0.5 + half, margin + half);
-        const x1 = w - margin - half;
-        const y0 = margin + half;
-        const y1 = h - margin - half;
-        let best = null;
-        const targetX = w * 0.78;
-        const targetY = midCy;
-        if (x0 <= x1 && y0 <= y1) {
-            for (let x = x0; x <= x1 + 0.01; x += 3) {
-                for (let y = y0; y <= y1 + 0.01; y += 3) {
-                    if (!diamondClears(x, y, face, pitch, obstacles, margin, w, h)) continue;
-                    const score = Math.hypot(x - targetX, y - targetY);
-                    if (!best || score < best.score) best = { x, y, score };
-                }
-            }
-        }
-        if (best) {
-            faceCx = best.x;
-            faceCy = best.y;
-            placed = true;
-            break;
-        }
-        face *= 0.98;
-    }
-    if (!placed) {
-        face = 16;
-        pitch = (face * 2 + 3) / Math.SQRT2;
-        faceCx = w - margin - (pitch + face);
-        faceCy = midCy;
-    }
-    const halfSpan = pitch + face;
-
-    // D-pad buttons match ABXY. The dashed ring hugs that diamond and stays
-    // inside the bottom-row slot reserved above (dpadR).
-    const dpadFit = fitDpadDiamond(face, dpadR);
-    const dpadRing = dpadFit.ring;
-    const dpadArm = dpadFit.arm;
-
-    // A little larger than the right stick when the middle-left area allows,
-    // so the stick and the d-pad balance ABXY and the right stick.
-    const areaRight = Math.min(w * 0.5, faceCx - halfSpan - gap);
-    const stickBlocks = [
-        { cx: dpadCx, cy: botCy, r: dpadRing },
-        { cx: rightCx, cy: botCy, r: rightR },
-        { cx: l3Cx, cy: botCy, r: l3R },
-        { cx: r3Cx, cy: botCy, r: l3R },
-        { cx: ltCx, cy: topCy, r: btn / 2 },
-        { cx: lbCx, cy: topCy, r: btn / 2 },
-        { cx: rbCx, cy: topCy, r: btn / 2 },
-        { cx: rtCx, cy: topCy, r: btn / 2 },
-        { cx: guideCx, cy: topCy, r: guideR },
-        { cx: faceCx, cy: faceCy - pitch, r: face },
-        { cx: faceCx, cy: faceCy + pitch, r: face },
-        { cx: faceCx - pitch, cy: faceCy, r: face },
-        { cx: faceCx + pitch, cy: faceCy, r: face },
-    ];
-    let stickR = rightR * 1.1;
-    let stickCx = (margin + areaRight) / 2;
-    const placeStick = (r) =>
-        Math.max(margin + r, Math.min((margin + areaRight) / 2, areaRight - r));
-    const stickClears = (cx, r) => {
-        if (cx - r < margin || midCy - r < margin) return false;
-        if (cx + r > w - margin || midCy + r > h - margin) return false;
-        for (const o of stickBlocks) {
-            if (Math.hypot(cx - o.cx, midCy - o.cy) < r + o.r + gap - 0.01) return false;
-        }
-        return true;
-    };
-    stickCx = placeStick(stickR);
-    while (stickR > rightR + 0.05 && !stickClears(stickCx, stickR)) {
-        stickR = Math.max(rightR, stickR * 0.98);
-        stickCx = placeStick(stickR);
-    }
-    if (!stickClears(stickCx, stickR)) {
-        while (stickR > 14 && !stickClears(stickCx, stickR)) {
-            stickR *= 0.98;
-            stickCx = placeStick(stickR);
-        }
-    }
-    // About 26px further left at 720px wide, so the stick is not crowded
-    // against the d-pad. Walk back toward centre if that would clip the edge
-    // or the d-pad.
-    const leftNudge = (26 * w) / 720;
-    let nudged = Math.max(margin + stickR, stickCx - leftNudge);
-    while (nudged < stickCx && !stickClears(nudged, stickR)) nudged += 1;
-    if (stickClears(nudged, stickR)) stickCx = nudged;
+function placePad(w, h, scale) {
+    const cx = (pct) => (pct / 100) * w;
+    const cy = (pct) => (pct / 100) * h;
+    const dShoulder = px(6.8, w, scale, true);
+    const dSmall = px(5.1, w, scale, true);
+    const dStick = px(14.3, w, scale, true);
+    const dFace = px(8.5, w, scale, true);
+    const pitch = Math.max(px(9.3, w, scale, false), dFace + 3 * scale);
+    const dKey = px(6.6, w, scale, true);
+    // The 1.2% gap is between the rounded corners. The facing edges sit
+    // further apart, which is what keeps those corners from meeting.
+    const off = dpadKeyOffset(dKey, px(DPAD_CORNER_GAP_PCT, w, scale, false));
+    const keyGap = Math.max(0, 2 * off - dKey);
+    const trackW = px(28.8, w, scale, false);
+    const trackH = px(32, h, scale, false);
 
     /** @type {Array<any>} */
     const controls = [];
-    const circle = (id, cx, cy, r, button, extra = {}) => {
+    const circle = (id, xPct, yPct, d, button, extra = {}) => {
+        const r = d / 2;
+        const x = cx(xPct);
+        const y = cy(yPct);
         controls.push({
             id,
             kind: extra.kind || 'button',
             button,
-            x: cx - r,
-            y: cy - r,
-            w: r * 2,
-            h: r * 2,
-            cx,
-            cy,
+            x: x - r,
+            y: y - r,
+            w: d,
+            h: d,
+            cx: x,
+            cy: y,
             r,
             buttons: [button],
             ...extra,
         });
     };
-    circle('lt', ltCx, topCy, btn / 2, PAD.LT, { kind: 'trigger' });
-    circle('lb', lbCx, topCy, btn / 2, PAD.LB);
-    circle('rb', rbCx, topCy, btn / 2, PAD.RB);
-    circle('rt', rtCx, topCy, btn / 2, PAD.RT, { kind: 'trigger' });
+    circle('lb', 9.2, 10.6, dShoulder, PAD.LB);
+    circle('lt', 5.1, 24.0, dShoulder, PAD.LT, { kind: 'trigger' });
+    circle('rb', 90.8, 10.6, dShoulder, PAD.RB);
+    circle('rt', 94.9, 24.0, dShoulder, PAD.RT, { kind: 'trigger' });
+    // Guide is the capture/share bit this client can actually send.
+    circle('guide', 41.9, 10.6, dSmall, PAD.GUIDE, { guide: true, label: 'SHARE' });
+    circle('view', 50.0, 10.6, dShoulder, PAD.VIEW, { label: 'VIEW' });
+    circle('menu', 58.1, 10.6, dSmall, PAD.MENU, { label: 'START' });
 
-    controls.push({
-        id: 'view',
-        kind: 'button',
-        pill: true,
-        x: viewCx - pillW / 2,
-        y: topCy - pillH / 2,
-        w: pillW,
-        h: pillH,
-        buttons: [PAD.VIEW],
-    });
-    circle('guide', guideCx, topCy, guideR, PAD.GUIDE, { guide: true });
-    controls.push({
-        id: 'menu',
-        kind: 'button',
-        pill: true,
-        x: menuCx - pillW / 2,
-        y: topCy - pillH / 2,
-        w: pillW,
-        h: pillH,
-        buttons: [PAD.MENU],
-    });
+    const faceCx = cx(83);
+    const faceCy = cy(46);
+    circle('y', 0, 0, dFace, PAD.Y, { face: 'y' });
+    circle('a', 0, 0, dFace, PAD.A, { face: 'a' });
+    circle('x', 0, 0, dFace, PAD.X, { face: 'x' });
+    circle('b', 0, 0, dFace, PAD.B, { face: 'b' });
+    const faceAt = { y: [0, -1], a: [0, 1], x: [-1, 0], b: [1, 0] };
+    for (const c of controls) {
+        const off = faceAt[c.id];
+        if (!off) continue;
+        c.cx = faceCx + off[0] * pitch;
+        c.cy = faceCy + off[1] * pitch;
+        c.x = c.cx - c.r;
+        c.y = c.cy - c.r;
+    }
 
-    circle('y', faceCx, faceCy - pitch, face, PAD.Y);
-    circle('a', faceCx, faceCy + pitch, face, PAD.A);
-    circle('x', faceCx - pitch, faceCy, face, PAD.X);
-    circle('b', faceCx + pitch, faceCy, face, PAD.B);
-
-    const stick = (id, side, restX, restY, rad) => {
+    const stick = (id, side, xPct, yPct, d) => {
+        const rad = d / 2;
+        const x = cx(xPct);
+        const y = cy(yPct);
         controls.push({
             id,
             kind: 'stick',
             side,
-            x: restX - rad,
-            y: restY - rad,
-            w: rad * 2,
-            h: rad * 2,
+            x: x - rad,
+            y: y - rad,
+            w: d,
+            h: d,
             radius: rad,
-            restX,
-            restY,
+            restX: x,
+            restY: y,
         });
     };
-    stick('stick-left', 'left', stickCx, midCy, stickR);
-    // About 26px lower at 720px wide, opening a gap above the A button.
-    // Clamped so the ring stays inside the pane and clear of R3.
-    const drop = (26 * w) / 720;
-    let rightCy = Math.min(h - margin - rightR, botCy + drop);
-    const r3Clear = Math.hypot(rightCx - r3Cx, rightCy - botCy);
-    if (r3Clear < rightR + l3R + gap) {
-        rightCy = botCy;
-    }
-    stick('stick-right', 'right', rightCx, rightCy, rightR);
+    stick('stick-left', 'left', 17, 46, dStick);
+    stick('stick-right', 'right', 70.2, 72.3, dStick);
 
+    const dpadCx = cx(29.8);
+    const dpadCy = cy(72.3);
+    const cluster = dKey * 2 + keyGap;
     controls.push({
         id: 'dpad',
         kind: 'dpad',
-        x: dpadCx - dpadRing,
-        y: botCy - dpadRing,
-        w: dpadRing * 2,
-        h: dpadRing * 2,
+        shape: 'keys',
+        x: dpadCx - cluster / 2,
+        y: dpadCy - cluster / 2,
+        w: cluster,
+        h: cluster,
         cx: dpadCx,
-        cy: botCy,
-        reach: dpadRing,
-        // Same diameter as one ABXY circle, in the same diamond.
-        arm: dpadArm,
+        cy: dpadCy,
+        reach: cluster / 2,
+        key: dKey,
+        gap: keyGap,
+        arm: dKey,
     });
-    circle('l3', l3Cx, botCy, l3R, PAD.L3);
-    circle('r3', r3Cx, botCy, l3R, PAD.R3);
 
-    return { d: face * 2, radius: stickR, controls };
+    circle('l3', 5.1, 89.4, dShoulder, PAD.L3, { label: 'LS' });
+    circle('r3', 94.9, 89.4, dShoulder, PAD.R3, { label: 'RS' });
+
+    const tx = cx(50);
+    const ty = cy(40.3);
+    controls.push({
+        id: 'trackpad',
+        kind: 'trackpad',
+        cx: tx,
+        cy: ty,
+        w: trackW,
+        h: trackH,
+        x: tx - trackW / 2,
+        y: ty - trackH / 2,
+    });
+
+    const left = controls.find((c) => c.id === 'stick-left');
+    const a = controls.find((c) => c.id === 'a');
+    return { d: a.r * 2, radius: left.radius, controls };
+}
+
+function padFits(layout, w, h) {
+    const margin = 1;
+    const shapes = [];
+    for (const c of layout.controls) {
+        if (c.kind === 'dpad' && c.shape === 'keys') {
+            const off = c.key / 2 + c.gap / 2;
+            const half = c.key / 2;
+            for (const [dx, dy] of [
+                [0, -1],
+                [0, 1],
+                [-1, 0],
+                [1, 0],
+            ]) {
+                // The drawn key is a rounded square. A circle of this diameter
+                // stays inside it, and is what the gap above keeps apart.
+                shapes.push({ kind: 'circle', cx: c.cx + dx * off, cy: c.cy + dy * off, r: half });
+            }
+            continue;
+        }
+        if (c.kind === 'stick') {
+            shapes.push({ kind: 'circle', cx: c.restX, cy: c.restY, r: c.radius });
+            continue;
+        }
+        if (c.r) shapes.push({ kind: 'circle', cx: c.cx, cy: c.cy, r: c.r });
+        else shapes.push({ kind: 'box', x: c.x, y: c.y, w: c.w, h: c.h });
+    }
+    for (const s of shapes) {
+        const b =
+            s.kind === 'circle' ? { x: s.cx - s.r, y: s.cy - s.r, w: s.r * 2, h: s.r * 2 } : s;
+        if (b.x < -margin || b.y < -margin) return false;
+        if (b.x + b.w > w + margin || b.y + b.h > h + margin) return false;
+    }
+    for (let i = 0; i < shapes.length; i++) {
+        for (let j = i + 1; j < shapes.length; j++) {
+            if (!shapeClear(shapes[i], shapes[j], 2)) return false;
+        }
+    }
+    return true;
+}
+
+function shapeClear(a, b, minGap) {
+    if (a.kind === 'circle' && b.kind === 'circle') {
+        return Math.hypot(a.cx - b.cx, a.cy - b.cy) >= a.r + b.r + minGap - 0.05;
+    }
+    if (a.kind === 'circle' || b.kind === 'circle') {
+        const circle = a.kind === 'circle' ? a : b;
+        const box = a.kind === 'box' ? a : b;
+        const ex = box.x - minGap;
+        const ey = box.y - minGap;
+        const nx = Math.max(ex, Math.min(circle.cx, ex + box.w + minGap * 2));
+        const ny = Math.max(ey, Math.min(circle.cy, ey + box.h + minGap * 2));
+        return Math.hypot(circle.cx - nx, circle.cy - ny) + 0.05 >= circle.r;
+    }
+    const gapX = Math.max(a.x - (b.x + b.w), b.x - (a.x + a.w));
+    const gapY = Math.max(a.y - (b.y + b.h), b.y - (a.y + a.h));
+    return gapX >= minGap - 0.05 || gapY >= minGap - 0.05;
 }

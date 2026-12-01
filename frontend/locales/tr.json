@@ -1489,6 +1489,9 @@
         "swipe": "Kaydır",
         "track": "Trackpad",
         "lowQuality": "Düşük kalite",
-        "hitDebug": "Dokunuşun neye denk geldiğini göster"
+        "hitDebug": "Dokunuşun neye denk geldiğini göster",
+        "trackpad": "Dokunmatik yüzey",
+        "trackpadHint": "dokunma = tık · iki parmak = sağ tık",
+        "padHint": "Sıfırla yeni düzeni getirir"
     }
 }

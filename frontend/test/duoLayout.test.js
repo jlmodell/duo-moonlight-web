@@ -144,98 +144,98 @@ describe('Auto resolution for the top pane', () => {
 });
 
 describe('bottom-half Xbox pad', () => {
-    it('puts the left stick above a d-pad that sits beside the right stick', () => {
-        const layout = layoutDuoPad({ width: 393, height: 196 });
+    it('places the mockup on a Duo-sized pane and keeps every shape apart', () => {
+        const layout = layoutDuoPad({ width: 1024, height: 494 });
         const byId = Object.fromEntries(layout.controls.map((c) => [c.id, c]));
         for (const id of duoPadIds()) expect(byId[id]).toBeTruthy();
         expect(byId.lt.kind).toBe('trigger');
-        expect(byId.rt.kind).toBe('trigger');
-        expect(byId.lb.kind).toBe('button');
-        expect(byId.rb.kind).toBe('button');
-        expect(byId.lt.button).toBe(PAD.LT);
-        expect(byId.rt.button).toBe(PAD.RT);
+        expect(byId.guide.button).toBe(PAD.GUIDE);
+        expect(byId.view.button).toBe(PAD.VIEW);
+        expect(byId.menu.button).toBe(PAD.MENU);
         expect(byId.l3.buttons).toContain(PAD.L3);
-        expect(byId.r3.buttons).toContain(PAD.R3);
-        // Top row: LT, LB, then a gap, then RB, RT. Outer buttons are triggers.
-        expect(byId.lt.cx).toBeLessThan(byId.lb.cx);
-        expect(byId.lb.cx).toBeLessThan(byId.rb.cx);
-        expect(byId.rb.cx).toBeLessThan(byId.rt.cx);
-        expect(byId.lt.cy).toBeCloseTo(byId.lb.cy, 3);
-        expect(byId.rb.cy).toBeCloseTo(byId.rt.cy, 3);
-        expect(byId.lt.cy).toBeCloseTo(byId.rt.cy, 3);
-        expect(byId.lt.x).toBeLessThan(8);
-        expect(byId.rt.x + byId.rt.w).toBeGreaterThan(385);
-        expect(byId.lt.r).toBeCloseTo(byId.lb.r, 3);
-        expect(byId.lb.r).toBeCloseTo(byId.rb.r, 3);
-        // Middle-left stick, middle-right ABXY. D-pad at 35%, right stick at 65%.
-        expect(byId['stick-left'].restY).toBeLessThan(byId.dpad.cy - 8);
-        expect(byId['stick-left'].restX).toBeLessThan(byId.dpad.cx);
-        expect(byId.dpad.cx).toBeCloseTo(393 * 0.35, 0);
-        expect(byId['stick-right'].restX).toBeCloseTo(393 * 0.65, 0);
-        expect(byId['stick-right'].restY).toBeCloseTo(byId.dpad.cy, 3);
-        expect(byId.l3.cy).toBeCloseTo(byId.dpad.cy, 3);
-        expect(byId.r3.cy).toBeCloseTo(byId.dpad.cy, 3);
-        expect(byId.l3.cx).toBeLessThan(byId.dpad.x);
-        expect(byId.r3.cx).toBeGreaterThan(byId['stick-right'].restX);
-        expect(byId.y.cy).toBeLessThan(byId.a.cy);
-        expect(byId.x.cx).toBeLessThan(byId.b.cx);
-        expect(byId.y.cx).toBeGreaterThan(393 * 0.55);
-        expect(byId.a.r).toBeGreaterThan(byId.lt.r * 0.75);
-        expect(byId['stick-left'].radius).toBeGreaterThanOrEqual(byId['stick-right'].radius - 0.05);
-        expect(byId['stick-left'].radius).toBeLessThanOrEqual(byId['stick-right'].radius * 1.12);
-        expect(byId['stick-left'].restX).toBeLessThan(393 * 0.45);
-        expect(byId.view.pill).toBe(true);
-        expect(byId.menu.pill).toBe(true);
-        expect(byId['stick-left'].radius).toBe(layout.radius);
-        expect(byId['stick-left'].radius).toBeGreaterThan(24);
-        const shapes = layout.controls.map(padShape);
-        for (const shape of shapes) {
-            const box = shapeBox(shape);
-            expect(box.x).toBeGreaterThanOrEqual(-0.01);
-            expect(box.y).toBeGreaterThanOrEqual(-0.01);
-            expect(box.x + box.w).toBeLessThanOrEqual(393.5);
-            expect(box.y + box.h).toBeLessThanOrEqual(196.5);
-        }
-        for (let i = 0; i < shapes.length; i++) {
-            for (let j = i + 1; j < shapes.length; j++) {
-                expect(shapesClear(shapes[i], shapes[j], 3)).toBe(true);
-            }
-        }
-        expect(triggerLevel(byId.lt.y + byId.lt.h - 1, byId.lt)).toBe(1);
-        expect(triggerLevel(byId.lt.y + 1, byId.lt)).toBeLessThan(0.2);
-        const origin = { x: byId['stick-left'].restX, y: byId['stick-left'].restY };
-        const fingerX = origin.x + byId['stick-left'].radius;
-        const moved = stickFromFinger(origin, fingerX, origin.y, byId['stick-left'].radius);
-        expect(Math.hypot(fingerX - moved.ox, origin.y - moved.oy)).toBeCloseTo(
-            byId['stick-left'].radius,
-            5,
-        );
-        expect(Math.hypot(moved.ax, moved.ay)).toBeCloseTo(1, 5);
+        const at = (c, x, y) => {
+            expect(c.cx ?? c.restX).toBeCloseTo((x / 100) * 1024, 0);
+            expect(c.cy ?? c.restY).toBeCloseTo((y / 100) * 494, 0);
+        };
+        at(byId.lb, 9.2, 10.6);
+        at(byId.lt, 5.1, 24);
+        at(byId.rb, 90.8, 10.6);
+        at(byId.rt, 94.9, 24);
+        at(byId.guide, 41.9, 10.6);
+        at(byId.view, 50, 10.6);
+        at(byId.menu, 58.1, 10.6);
+        at(byId['stick-left'], 17, 46);
+        at(byId['stick-right'], 70.2, 72.3);
+        at(byId.dpad, 29.8, 72.3);
+        at(byId.l3, 5.1, 89.4);
+        at(byId.r3, 94.9, 89.4);
+        at(byId.trackpad, 50, 40.3);
+        expect(byId.lb.r * 2).toBeCloseTo(1024 * 0.068, 0);
+        expect(byId.guide.r * 2).toBeCloseTo(1024 * 0.051, 0);
+        expect(byId.view.r * 2).toBeCloseTo(1024 * 0.068, 0);
+        expect(byId['stick-left'].radius * 2).toBeCloseTo(1024 * 0.143, 0);
+        expect(byId.a.r * 2).toBeCloseTo(1024 * 0.085, 0);
+        expect(byId.y.cy).toBeCloseTo(byId.a.cy - 1024 * 0.093 * 2, 0);
+        expect(byId.b.cx - byId.x.cx).toBeCloseTo(1024 * 0.093 * 2, 0);
+        expect(byId.dpad.key).toBeCloseTo(1024 * 0.066, 0);
+        expect(byId.dpad.shape).toBe('keys');
+        expect(cornerGap(byId.dpad)).toBeCloseTo(1024 * 0.012, 0);
+        expect(byId.trackpad.w).toBeCloseTo(1024 * 0.288, 0);
+        expect(byId.trackpad.h).toBeCloseTo(494 * 0.32, 0);
+        expect(byId.lb.r * 2).toBeGreaterThanOrEqual(40);
+        assertPadClear(layout, 1024, 494);
+        const phone = layoutDuoPad({ width: 390, height: 200 });
+        const phonePad = phone.controls.find((c) => c.id === 'dpad');
+        expect(cornerGap(phonePad)).toBeGreaterThan(0);
+        expect(cornerGap(phonePad)).toBeLessThan(cornerGap(byId.dpad));
+        assertPadClear(phone, 390, 200);
     });
 
-    it('matches d-pad buttons to ABXY on a tall 720-wide pane and keeps the left stick at least as big', () => {
-        const layout = layoutDuoPad({ width: 720, height: 381 });
+    it('keeps the sticks the same size and mirrors the shoulders', () => {
+        const layout = layoutDuoPad({ width: 1024, height: 494 });
         const byId = Object.fromEntries(layout.controls.map((c) => [c.id, c]));
-        expect(byId.dpad.arm).toBeGreaterThan(60);
-        expect(byId.dpad.arm).toBeCloseTo(byId.a.r * 2, 0);
-        // 26px further left, and 26px lower, at this width. Reset uses this layout.
-        expect(byId['stick-left'].restX).toBeCloseTo(155.5, 0);
-        expect(byId['stick-right'].restY).toBeCloseTo(byId.dpad.cy + 26, 0);
-        expect(byId['stick-left'].radius).toBeGreaterThan(byId['stick-right'].radius);
-        expect(byId['stick-left'].radius).toBeLessThanOrEqual(byId['stick-right'].radius * 1.12);
-        const shapes = layout.controls.map(padShape);
-        for (const shape of shapes) {
-            const box = shapeBox(shape);
-            expect(box.x).toBeGreaterThanOrEqual(-0.01);
-            expect(box.y).toBeGreaterThanOrEqual(-0.01);
-            expect(box.x + box.w).toBeLessThanOrEqual(720.5);
-            expect(box.y + box.h).toBeLessThanOrEqual(381.5);
-        }
-        for (let i = 0; i < shapes.length; i++) {
-            for (let j = i + 1; j < shapes.length; j++) {
-                expect(shapesClear(shapes[i], shapes[j], 3)).toBe(true);
-            }
-        }
+        expect(byId['stick-left'].radius).toBeCloseTo(byId['stick-right'].radius, 1);
+        expect(byId.lb.cx).toBeCloseTo(1024 - byId.rb.cx, 0);
+        expect(byId.lt.cx).toBeCloseTo(1024 - byId.rt.cx, 0);
+        expect(byId.guide.cx).toBeCloseTo(1024 - byId.menu.cx, 0);
+    });
+
+    it('uses the trackpad for the mouse and still moves a stick at the same time', () => {
+        const layout = layoutDuoPad({ width: 1024, height: 494 });
+        const state = new TouchPadState();
+        const actions = [];
+        const pad = new DuoPadInput(state, layout, (list) => actions.push(...list));
+        const stick = layout.controls.find((c) => c.id === 'stick-left');
+        const track = layout.controls.find((c) => c.id === 'trackpad');
+        const up = layout.controls.find((c) => c.id === 'dpad');
+        pad.down(1, stick.restX, stick.restY);
+        pad.down(2, track.cx, track.cy);
+        pad.move(2, track.cx + 30, track.cy);
+        pad.up(2);
+        pad.move(1, stick.restX + stick.radius, stick.restY);
+        expect(state.axes[0]).toBeGreaterThan(0.5);
+        expect(actions.some((a) => a.type === 'move')).toBe(true);
+        expect(state.buttons[PAD.A].pressed).toBe(false);
+        actions.length = 0;
+        pad.down(3, track.cx, track.cy + 10);
+        pad.up(3);
+        expect(actions).toEqual([
+            { type: 'button', button: 1, down: true },
+            { type: 'button', button: 1, down: false },
+        ]);
+        const off = up.key / 2 + up.gap / 2;
+        pad.down(4, up.cx, up.cy - off);
+        expect(state.buttons[PAD.UP].pressed).toBe(true);
+        expect(state.buttons[PAD.RIGHT].pressed).toBe(false);
+        pad.down(5, up.cx, up.cy);
+        expect(state.buttons[PAD.DOWN].pressed).toBe(false);
+        expect(state.buttons[PAD.UP].pressed).toBe(true);
+        const rad = up.key * 0.28;
+        const gapX = up.cx + (off - up.key + 2 * rad) / 2;
+        const gapY = up.cy + (-off + up.key - 2 * rad) / 2;
+        pad.down(6, gapX, gapY);
+        expect(state.buttons[PAD.UP].pressed).toBe(true);
+        expect(state.buttons[PAD.RIGHT].pressed).toBe(true);
     });
 
     it('holds a stick and a face button at the same time, and feathers LT', () => {
@@ -713,6 +713,50 @@ describe('trackpad gain and the shared stream settings', () => {
         ).toBe('auto');
     });
 });
+
+/** Clear distance between the rounded corners of two diagonal d-pad keys. */
+function cornerGap(dpad) {
+    const key = dpad.key;
+    const rad = key * 0.28;
+    const off = key / 2 + dpad.gap / 2;
+    return (off - key + 2 * rad) * Math.SQRT2 - 2 * rad;
+}
+
+function assertPadClear(layout, width, height) {
+    const shapes = [];
+    for (const c of layout.controls) {
+        if (c.kind === 'dpad' && c.shape === 'keys') {
+            const off = c.key / 2 + c.gap / 2;
+            for (const [dx, dy] of [
+                [0, -1],
+                [0, 1],
+                [-1, 0],
+                [1, 0],
+            ]) {
+                shapes.push({
+                    kind: 'circle',
+                    cx: c.cx + dx * off,
+                    cy: c.cy + dy * off,
+                    r: c.key / 2,
+                });
+            }
+            continue;
+        }
+        shapes.push(padShape(c));
+    }
+    for (const shape of shapes) {
+        const box = shapeBox(shape);
+        expect(box.x).toBeGreaterThanOrEqual(-1);
+        expect(box.y).toBeGreaterThanOrEqual(-1);
+        expect(box.x + box.w).toBeLessThanOrEqual(width + 1);
+        expect(box.y + box.h).toBeLessThanOrEqual(height + 1);
+    }
+    for (let i = 0; i < shapes.length; i++) {
+        for (let j = i + 1; j < shapes.length; j++) {
+            expect(shapesClear(shapes[i], shapes[j], 2)).toBe(true);
+        }
+    }
+}
 
 function padShape(c) {
     if (c.kind === 'stick') return { kind: 'circle', cx: c.restX, cy: c.restY, r: c.radius };

@@ -273,6 +273,7 @@ export class DuoPanel {
         });
         this._padView = new DuoPadView(host, this._padState, {
             onChanged: () => this._sink.onPad(this._padState),
+            onTrack: (actions) => this._apply(actions, null),
             storage: this._storage,
         });
         this._padView.mount();
