@@ -134,24 +134,34 @@
     position: relative;
     z-index: 320;
     display: flex;
-    gap: 6px;
+    gap: 4px;
     flex: 0 0 auto;
-    align-items: stretch;
-    padding: 6px 8px 4px;
-    overflow-x: auto;
+    align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 48px;
+    padding: 6px 6px 4px;
+    overflow: visible;
 }
 
 .duo-mode {
-    flex: 1;
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 84px;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 36px;
     appearance: none;
     border: 1px solid rgba(255, 255, 255, 0.14);
     background: var(--surface-3, #161e28);
     color: var(--text-2, #8ea7b4);
     font: 600 12px/1 inherit;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.02em;
     text-transform: uppercase;
-    padding: 8px 4px;
-    border-radius: 6px;
+    padding: 0 4px;
+    border-radius: 8px;
     cursor: pointer;
 }
 
@@ -510,26 +520,55 @@
     display: flex;
     gap: 4px;
     flex: 0 0 auto;
-    min-width: max-content;
-    align-items: stretch;
+    align-items: center;
 }
 
 .duo-stream-ctrls .share-menu {
     display: flex;
+    flex: 0 0 auto;
+    margin: 0;
+    position: relative;
 }
 
 .duo-stream-ctrls .btn,
-.duo-stream-ctrls .btn-stream-kbd,
 .duo-stream-ctrls .stream-duo-btn,
 .duo-stream-ctrls .share-btn,
+.duo-stream-ctrls .stream-quit-btn,
 .duo-stream-ctrls .booth-pin {
+    appearance: none;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    height: 36px;
+    min-height: 36px;
     margin: 0;
-    height: auto;
-    padding: 4px 6px;
-    font-size: 11px;
-    line-height: 1.1;
+    padding: 0 10px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 8px;
+    clip-path: none;
+    background: var(--surface-3, #161e28);
+    color: #eafdff;
+    box-shadow: none;
+    font: 600 13px/1 system-ui, sans-serif;
+    letter-spacing: 0.01em;
+    text-transform: none;
     white-space: nowrap;
     touch-action: manipulation;
+    filter: none;
+}
+
+.duo-stream-ctrls .btn:hover,
+.duo-stream-ctrls .share-btn:hover,
+.duo-stream-ctrls .stream-quit-btn:hover,
+.duo-stream-ctrls .btn:active,
+.duo-stream-ctrls .share-btn:active,
+.duo-stream-ctrls .stream-quit-btn:active {
+    background: #1c2630;
+    color: #fff;
+    box-shadow: none;
+    filter: none;
 }
 
 .duo-hit-debug {
@@ -549,11 +588,13 @@
 .duo-mode-gear {
     flex: 0 0 auto;
     width: 36px;
+    height: 36px;
+    min-height: 36px;
     appearance: none;
     border: 1px solid rgba(255, 255, 255, 0.14);
     background: var(--surface-3, #161e28);
     color: var(--text-1, #eafdff);
-    border-radius: 6px;
+    border-radius: 8px;
     font: 700 16px/1 inherit;
     cursor: pointer;
 }
@@ -1095,17 +1136,50 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    flex: 0 1 auto;
-    min-width: 0;
-    height: 28px;
-    margin: 0 4px;
+    flex: 0 0 auto;
+    height: 36px;
+    margin: 0;
     padding: 0 10px;
     border-radius: 999px;
     border: 1px solid rgba(255, 154, 60, 0.9);
     color: #f4d2b0;
-    font: 600 11px/1 inherit;
+    font: 600 12px/1 inherit;
     white-space: nowrap;
     pointer-events: none;
+}
+
+@media (max-width: 430px) {
+    .duo-modes {
+        gap: 2px;
+        padding: 4px 3px;
+    }
+
+    .duo-mode {
+        flex: 0 0 auto;
+        max-width: none;
+        min-width: max-content;
+        padding: 0 4px;
+        font-size: 11px;
+        letter-spacing: 0;
+    }
+
+    .duo-stream-touch {
+        gap: 4px;
+        padding: 0 4px;
+        font-size: 10px;
+    }
+
+    .duo-stream-ctrls {
+        gap: 2px;
+    }
+
+    .duo-stream-ctrls .btn,
+    .duo-stream-ctrls .stream-duo-btn,
+    .duo-stream-ctrls .share-btn,
+    .duo-stream-ctrls .stream-quit-btn {
+        padding: 0 6px;
+        font-size: 12px;
+    }
 }
 
 .duo-stream-touch-dot {
