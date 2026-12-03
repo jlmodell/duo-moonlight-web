@@ -165,15 +165,15 @@ const LABELS = {
     rt: 'RT',
     lb: 'LB',
     rb: 'RB',
-    l3: 'LS',
-    r3: 'RS',
+    l3: 'L3',
+    r3: 'R3',
     a: 'A',
     b: 'B',
     x: 'X',
     y: 'Y',
     guide: 'SHARE',
     view: 'VIEW',
-    menu: 'START',
+    menu: 'MENU',
 };
 
 const ICONS = {
@@ -227,7 +227,7 @@ export class DuoPadView {
 
     mount() {
         const el = document.createElement('div');
-        el.className = 'touch-pad is-ignoring duo-pad-layer';
+        el.className = 'touch-pad is-ignoring duo-pad-layer is-joy';
         this._el = el;
         this._parent.appendChild(el);
         for (const type of ['pointerdown', 'pointerup', 'pointercancel']) {
@@ -334,6 +334,12 @@ export class DuoPadView {
         this._el.replaceChildren();
         this._rings = {};
         this._fills = {};
+        for (const shell of layout.shells || []) {
+            const el = document.createElement('div');
+            el.className = 'duo-joy-shell is-' + shell.id;
+            place(el, shell.x, shell.y, shell.w, shell.h);
+            this._el.appendChild(el);
+        }
         const tracks = layout.controls.filter((c) => c.kind === 'trackpad');
         const rest = layout.controls.filter((c) => c.kind !== 'trackpad');
         for (const c of tracks) this._drawTrack(c);
@@ -367,7 +373,7 @@ export class DuoPadView {
         let seen = false;
         let saved = false;
         try {
-            seen = this._storage.getItem('mw_duo_pad_hint') === '1';
+            seen = this._storage.getItem('mw_duo_joy_hint') === '1';
             const raw = this._storage.getItem('mw_duo_pad_layout');
             saved = !!(
                 raw &&
@@ -386,7 +392,7 @@ export class DuoPadView {
             e.preventDefault();
             e.stopPropagation();
             try {
-                this._storage.setItem('mw_duo_pad_hint', '1');
+                this._storage.setItem('mw_duo_joy_hint', '1');
             } catch (err) {
                 /* private mode */
             }
@@ -431,11 +437,28 @@ export class DuoPadView {
             (c.edge ? ' is-edge' : '');
         el.dataset.control = c.id;
         if (c.face) el.classList.add('is-face', 'is-' + c.face);
-        const word = c.label || LABELS[c.id];
-        if (word) el.textContent = word;
-        else if (ICONS[c.id]) el.innerHTML = ICONS[c.id];
-        else el.textContent = c.id.toUpperCase();
-        const letters = (word || '').length;
+        let word = '';
+        if (c.orb) {
+            el.classList.add('is-orb');
+            el.innerHTML =
+                '<svg viewBox="0 0 64 64" aria-hidden="true">' +
+                '<circle cx="32" cy="32" r="30" fill="#3dcc6e"/>' +
+                '<circle cx="32" cy="32" r="22" fill="none" stroke="#fff" stroke-width="2.4"/>' +
+                '<path d="M22 22l20 20M42 22L22 42" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>' +
+                '</svg>';
+            const cap = document.createElement('div');
+            cap.className = 'duo-orb-caption';
+            cap.textContent = 'GUIDE';
+            place(cap, c.cx - 40, c.y + c.h + 4, 80, 16);
+            this._el.appendChild(cap);
+            word = 'GUIDE';
+        } else {
+            word = c.label || LABELS[c.id] || '';
+            if (word) el.textContent = word;
+            else if (ICONS[c.id]) el.innerHTML = ICONS[c.id];
+            else el.textContent = c.id.toUpperCase();
+        }
+        const letters = word.length;
         const scale = letters > 2 ? 0.2 : 0.38;
         el.style.fontSize =
             Math.max(letters > 2 ? 8 : 11, Math.round(Math.min(c.w, c.h) * scale)) + 'px';
@@ -445,7 +468,7 @@ export class DuoPadView {
 
     _drawTrigger(c) {
         const el = document.createElement('div');
-        el.className = 'touch-pad-btn duo-trigger is-round';
+        el.className = 'touch-pad-btn duo-trigger' + (c.pill ? ' is-pill' : ' is-round');
         el.dataset.control = c.id;
         el.textContent = c.label || LABELS[c.id] || c.id.toUpperCase();
         el.style.fontSize = Math.max(11, Math.round(Math.min(c.w, c.h) * 0.34)) + 'px';
@@ -454,6 +477,30 @@ export class DuoPadView {
     }
 
     _drawDpad(c) {
+        if (c.shape === 'ring') {
+            const el = document.createElement('div');
+            el.className = 'touch-pad-dpad is-ring';
+            el.dataset.control = c.id;
+            place(el, c.x, c.y, c.w, c.h);
+            const key = c.key || c.arm || c.w * 0.34;
+            const gap = Number.isFinite(c.gap) ? c.gap : Math.max(0, c.w - key * 2);
+            const off = key / 2 + gap / 2;
+            for (const [name, arrow, dx, dy] of [
+                ['up', '▲', 0, -1],
+                ['down', '▼', 0, 1],
+                ['left', '◀', -1, 0],
+                ['right', '▶', 1, 0],
+            ]) {
+                const arm = document.createElement('div');
+                arm.className = 'touch-pad-dpad-arm arm-' + name;
+                arm.dataset.dir = name;
+                arm.textContent = arrow;
+                place(arm, c.w / 2 + dx * off - key / 2, c.h / 2 + dy * off - key / 2, key, key);
+                el.appendChild(arm);
+            }
+            this._el.appendChild(el);
+            return;
+        }
         const el = document.createElement('div');
         el.className = 'touch-pad-dpad' + (c.shape === 'keys' ? ' is-keys' : '');
         el.dataset.control = c.id;
@@ -501,11 +548,9 @@ export class DuoPadView {
         const knob = document.createElement('div');
         knob.className = 'touch-pad-knob';
         ring.appendChild(knob);
-        for (const dir of ['up', 'right', 'down', 'left']) {
-            const chev = document.createElement('i');
-            chev.className = 'duo-stick-chev is-' + dir;
-            ring.appendChild(chev);
-        }
+        const plus = document.createElement('i');
+        plus.className = 'duo-stick-plus';
+        ring.appendChild(plus);
         this._el.appendChild(ring);
         this._rings[c.side] = { ring, knob, control: c, radius: rad };
         this._drawRing(c.side);
@@ -517,7 +562,6 @@ export class DuoPadView {
         const view = this._state.stickView(side);
         const restX = r.control.restX;
         const restY = r.control.restY;
-        r.ring.style.transform = `translate(${restX - r.radius}px, ${restY - r.radius}px)`;
         r.ring.classList.toggle('is-held', !!view);
         let kx = 0;
         let ky = 0;
@@ -530,7 +574,8 @@ export class DuoPadView {
                 ky *= r.radius / dist;
             }
         }
-        r.knob.style.transform = `translate(calc(-50% + ${kx}px), calc(-50% + ${ky}px))`;
+        // The whole dome follows the finger. The plus stays in its centre.
+        r.ring.style.transform = `translate(${restX - r.radius + kx}px, ${restY - r.radius + ky}px)`;
     }
 
     _render() {

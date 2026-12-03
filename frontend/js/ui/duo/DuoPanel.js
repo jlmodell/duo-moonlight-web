@@ -17,7 +17,7 @@ import { DUO_MODES } from './duoLayout.js';
 import { DuoKeyboard } from './DuoKeyboard.js';
 import { DuoPadView } from './DuoPad.js';
 import { readTrackSettings } from './duoSettings.js';
-import { createAbsoluteSession, scalePointerDelta, takeWholeCounts } from './duoTrackpad.js';
+import { createStreamTouch, scalePointerDelta, takeWholeCounts } from './duoTrackpad.js';
 
 const MODE_LABEL = { keys: 'duo.keys', pad: 'duo.pad', touch: 'duo.touch' };
 
@@ -40,7 +40,7 @@ export class DuoPanel {
     constructor(parent, sink) {
         this._parent = parent;
         this._sink = sink;
-        this._mode = DUO_MODES.includes(sink.mode) ? sink.mode : 'keys';
+        this._mode = DUO_MODES.includes(sink.mode) ? sink.mode : 'touch';
         this._el = null;
         this._body = null;
         this._keyboard = null;
@@ -85,6 +85,13 @@ export class DuoPanel {
             });
             bar.appendChild(btn);
         }
+        const chip = document.createElement('div');
+        chip.className = 'duo-stream-touch';
+        const dot = document.createElement('span');
+        dot.className = 'duo-stream-touch-dot';
+        const chipText = document.createElement('span');
+        chipText.textContent = t('duo.streamTouch');
+        chip.append(dot, chipText);
         const gear = document.createElement('button');
         gear.type = 'button';
         gear.className = 'duo-mode-gear';
@@ -97,11 +104,20 @@ export class DuoPanel {
         });
         const slot = document.createElement('div');
         slot.className = 'duo-stream-ctrls';
-        bar.append(slot, gear);
+        bar.append(chip, slot, gear);
         this.controlSlot = slot;
         const body = document.createElement('div');
         body.className = 'duo-body';
-        el.append(bar, body);
+        const controller = document.createElement('button');
+        controller.type = 'button';
+        controller.className = 'duo-controller';
+        controller.textContent = t('duo.controller');
+        controller.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this.setMode('pad');
+        });
+        el.append(controller, body, bar);
         this._el = el;
         this._body = body;
         this._parent.appendChild(el);
@@ -133,6 +149,12 @@ export class DuoPanel {
         this._sheet = null;
         this._clearBody();
         this._unbindPicture();
+        this._clearStreamHold();
+        clearTimeout(this._hintFlash);
+        if (this._hint) this._hint.remove();
+        this._hint = null;
+        if (this._parent && this._parent.classList)
+            this._parent.classList.remove('is-stream-touch');
         if (this._el) this._el.remove();
         this._el = null;
         if (this._padState) this._sink.onPad(null);
@@ -169,17 +191,20 @@ export class DuoPanel {
         if (this._padView) this._padView.relayout();
     }
 
-    /** @param {HTMLElement|null} picture the video area, for touch mode */
+    /** @param {HTMLElement|null} picture the video area. It is a touchscreen in every mode. */
     bindPicture(picture) {
         this._picture = picture;
+        this._mountHint();
         this._syncPicture();
+        this._flashHint();
     }
 
     _show(mode) {
         this._mark();
         if (mode === 'pad') this._showPad();
-        else this._showKeys(mode === 'keys');
+        else if (mode === 'keys') this._showKeys();
         this._syncPicture();
+        this._flashHint();
     }
 
     _mark() {
@@ -191,15 +216,17 @@ export class DuoPanel {
         }
         this._el.dataset.mode = this._mode;
         this._el.classList.toggle('is-pad', this._mode === 'pad');
+        this._el.classList.toggle('is-touch', this._mode === 'touch');
+        if (this._parent && this._parent.classList) {
+            this._parent.classList.toggle('is-stream-touch', this._mode === 'touch');
+        }
     }
 
-    _showKeys(withTrackpad) {
-        const onGesture = withTrackpad ? (actions) => this._apply(actions, null) : null;
-        this._keyboard = new DuoKeyboard(this._body, (msg) => this._sink.sendKey(msg), onGesture, {
+    _showKeys() {
+        this._keyboard = new DuoKeyboard(this._body, (msg) => this._sink.sendKey(msg), null, {
             storage: this._storage,
         });
         this._keyboard.mount();
-        if (withTrackpad) this._body.appendChild(this._clickRow());
     }
 
     _clickRow() {
@@ -308,17 +335,14 @@ export class DuoPanel {
 
     _syncPicture() {
         if (!this._picture) return;
-        const on = this._mode === 'touch';
-        this._picture.classList.toggle('duo-touch-target', on);
-        if (on && !this._pictureBound) {
-            this._abs = createAbsoluteSession();
+        this._picture.classList.add('duo-touch-target');
+        if (!this._pictureBound) {
+            this._abs = createStreamTouch();
             this._picture.addEventListener('pointerdown', this._onPicture);
             this._picture.addEventListener('pointermove', this._onPicture);
             this._picture.addEventListener('pointerup', this._onPicture);
             this._picture.addEventListener('pointercancel', this._onPicture);
             this._pictureBound = true;
-        } else if (!on && this._pictureBound) {
-            this._unbindPicture();
         }
     }
 
@@ -331,30 +355,70 @@ export class DuoPanel {
             this._picture.classList.remove('duo-touch-target');
         }
         this._pictureBound = false;
+        this._clearStreamHold();
         if (this._abs) this._apply(this._abs.cancel(), null);
         this._abs = null;
     }
 
     _pictureEvent(e) {
-        if (!this._abs || this._mode !== 'touch') return;
-        const panel = e.target.closest && e.target.closest('.duo-panel, .stream-header, button');
-        if (panel) return;
-        e.preventDefault();
+        if (!this._abs) return;
+        const target = e.target;
+        const blocked =
+            target && target.closest && target.closest('.duo-panel, .stream-header, button');
+        if (blocked) return;
         e.stopPropagation();
         let actions = [];
         if (e.type === 'pointerdown') {
+            if (e.cancelable) e.preventDefault();
             try {
                 this._picture.setPointerCapture(e.pointerId);
             } catch (err) {
                 /* the picture still receives the gesture while the finger stays */
             }
             actions = this._abs.down(e.pointerId, e.clientX, e.clientY);
+            this._armStreamHold();
         } else if (e.type === 'pointermove') {
             actions = this._abs.move(e.pointerId, e.clientX, e.clientY);
         } else {
+            this._clearStreamHold();
             actions = e.type === 'pointercancel' ? this._abs.cancel() : this._abs.up(e.pointerId);
         }
         this._apply(actions, e);
+    }
+
+    _armStreamHold() {
+        this._clearStreamHold();
+        this._holdTimer = setTimeout(() => {
+            this._holdTimer = 0;
+            if (this._abs) this._apply(this._abs.hold(), null);
+        }, 500);
+    }
+
+    _clearStreamHold() {
+        if (this._holdTimer) clearTimeout(this._holdTimer);
+        this._holdTimer = 0;
+    }
+
+    _mountHint() {
+        if (this._hint || !this._picture || !this._picture.parentElement) return;
+        const hint = document.createElement('div');
+        hint.className = 'duo-touch-hint';
+        const title = document.createElement('strong');
+        title.textContent = t('duo.touchEnabled');
+        const sub = document.createElement('span');
+        sub.textContent = t('duo.touchEnabledHint');
+        hint.append(title, sub);
+        this._picture.parentElement.appendChild(hint);
+        this._hint = hint;
+    }
+
+    _flashHint() {
+        const hint = this._hint;
+        if (!hint) return;
+        hint.classList.remove('is-out');
+        hint.classList.add('is-on');
+        clearTimeout(this._hintFlash);
+        this._hintFlash = setTimeout(() => hint.classList.add('is-out'), 3200);
     }
 
     _apply(actions, e) {

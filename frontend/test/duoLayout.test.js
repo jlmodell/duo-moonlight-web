@@ -25,7 +25,11 @@ import {
     triggerLevel,
     writeDuoMode,
 } from '../js/ui/duo/duoLayout.js';
-import { scalePointerDelta, takeWholeCounts } from '../js/ui/duo/duoTrackpad.js';
+import {
+    createStreamTouch,
+    scalePointerDelta,
+    takeWholeCounts,
+} from '../js/ui/duo/duoTrackpad.js';
 import { createPictureZoom, panToFollow, pictureFraction } from '../js/ui/duo/duoZoom.js';
 import { isStreamDropError } from '../js/stream/ConnectionLost.js';
 import {
@@ -86,7 +90,7 @@ describe('unfolded Duo detection', () => {
 
     it('remembers the bottom panel', () => {
         const store = memory();
-        expect(readDuoMode(store)).toBe('keys');
+        expect(readDuoMode(store)).toBe('touch');
         writeDuoMode(store, 'pad');
         expect(readDuoMode(store)).toBe('pad');
         writeDuoMode(store, 'nope');
@@ -157,37 +161,39 @@ describe('bottom-half Xbox pad', () => {
             expect(c.cx ?? c.restX).toBeCloseTo((x / 100) * 1024, 0);
             expect(c.cy ?? c.restY).toBeCloseTo((y / 100) * 494, 0);
         };
-        at(byId.lb, 9.2, 10.6);
-        at(byId.lt, 5.1, 24);
-        at(byId.rb, 90.8, 10.6);
-        at(byId.rt, 94.9, 24);
-        at(byId.guide, 41.9, 10.6);
-        at(byId.view, 50, 10.6);
-        at(byId.menu, 58.1, 10.6);
-        at(byId['stick-left'], 17, 46);
-        at(byId['stick-right'], 70.2, 72.3);
-        at(byId.dpad, 29.8, 72.3);
-        at(byId.l3, 5.1, 89.4);
-        at(byId.r3, 94.9, 89.4);
-        at(byId.trackpad, 50, 40.3);
-        expect(byId.lb.r * 2).toBeCloseTo(1024 * 0.068, 0);
-        expect(byId.guide.r * 2).toBeCloseTo(1024 * 0.051, 0);
-        expect(byId.view.r * 2).toBeCloseTo(1024 * 0.068, 0);
-        expect(byId['stick-left'].radius * 2).toBeCloseTo(1024 * 0.143, 0);
-        expect(byId.a.r * 2).toBeCloseTo(1024 * 0.085, 0);
-        expect(byId.y.cy).toBeCloseTo(byId.a.cy - 1024 * 0.093 * 2, 0);
-        expect(byId.b.cx - byId.x.cx).toBeCloseTo(1024 * 0.093 * 2, 0);
+        at(byId.lb, 35.5, 8.5);
+        at(byId.lt, 13, 8.5);
+        at(byId.rb, 64.5, 8.5);
+        at(byId.rt, 87, 8.5);
+        at(byId.guide, 50, 34);
+        at(byId.xbox, 50, 56);
+        at(byId.view, 30, 26);
+        at(byId.menu, 64, 24);
+        at(byId['stick-left'], 17, 36);
+        at(byId['stick-right'], 62, 68);
+        at(byId.dpad, 34, 74);
+        at(byId.l3, 5.2, 52);
+        at(byId.r3, 76, 84);
+        expect(layout.controls.some((c) => c.kind === 'trackpad')).toBe(false);
+        expect(layout.shells).toHaveLength(2);
+        expect(byId.lt.kind).toBe('trigger');
+        expect(byId.lt.pill).toBe(true);
+        expect(byId.guide.button).toBe(PAD.GUIDE);
+        expect(byId.xbox.button).toBe(PAD.GUIDE);
+        expect(byId.xbox.orb).toBe(true);
+        expect(byId.menu.label).toBe('MENU');
+        expect(byId['stick-left'].radius * 2).toBeCloseTo(1024 * 0.16, 0);
+        expect(byId.a.r * 2).toBeCloseTo(1024 * 0.082, 0);
+        expect(byId.dpad.shape).toBe('ring');
         expect(byId.dpad.key).toBeCloseTo(1024 * 0.066, 0);
-        expect(byId.dpad.shape).toBe('keys');
-        expect(cornerGap(byId.dpad)).toBeCloseTo(1024 * 0.012, 0);
-        expect(byId.trackpad.w).toBeCloseTo(1024 * 0.288, 0);
-        expect(byId.trackpad.h).toBeCloseTo(494 * 0.32, 0);
-        expect(byId.lb.r * 2).toBeGreaterThanOrEqual(40);
+        expect(byId.dpad.gap).toBeGreaterThan(0);
+        const stickRight = byId['stick-right'].restX + byId['stick-right'].radius;
+        expect(byId.a.cx - byId.a.r).toBeGreaterThan(stickRight);
         assertPadClear(layout, 1024, 494);
         const phone = layoutDuoPad({ width: 390, height: 200 });
         const phonePad = phone.controls.find((c) => c.id === 'dpad');
-        expect(cornerGap(phonePad)).toBeGreaterThan(0);
-        expect(cornerGap(phonePad)).toBeLessThan(cornerGap(byId.dpad));
+        expect(phonePad.gap).toBeGreaterThan(0);
+        expect(phonePad.key).toBeLessThan(byId.dpad.key);
         assertPadClear(phone, 390, 200);
     });
 
@@ -197,43 +203,31 @@ describe('bottom-half Xbox pad', () => {
         expect(byId['stick-left'].radius).toBeCloseTo(byId['stick-right'].radius, 1);
         expect(byId.lb.cx).toBeCloseTo(1024 - byId.rb.cx, 0);
         expect(byId.lt.cx).toBeCloseTo(1024 - byId.rt.cx, 0);
-        expect(byId.guide.cx).toBeCloseTo(1024 - byId.menu.cx, 0);
+        expect(byId['stick-right'].restX).toBeLessThan(1024 * 0.75);
     });
 
-    it('uses the trackpad for the mouse and still moves a stick at the same time', () => {
+    it('moves a stick and a face button together, and the d-pad ring still diagonals', () => {
         const layout = layoutDuoPad({ width: 1024, height: 494 });
         const state = new TouchPadState();
-        const actions = [];
-        const pad = new DuoPadInput(state, layout, (list) => actions.push(...list));
+        const pad = new DuoPadInput(state, layout);
         const stick = layout.controls.find((c) => c.id === 'stick-left');
-        const track = layout.controls.find((c) => c.id === 'trackpad');
+        const a = layout.controls.find((c) => c.id === 'a');
         const up = layout.controls.find((c) => c.id === 'dpad');
         pad.down(1, stick.restX, stick.restY);
-        pad.down(2, track.cx, track.cy);
-        pad.move(2, track.cx + 30, track.cy);
-        pad.up(2);
+        pad.down(2, a.cx, a.cy);
         pad.move(1, stick.restX + stick.radius, stick.restY);
         expect(state.axes[0]).toBeGreaterThan(0.5);
-        expect(actions.some((a) => a.type === 'move')).toBe(true);
-        expect(state.buttons[PAD.A].pressed).toBe(false);
-        actions.length = 0;
-        pad.down(3, track.cx, track.cy + 10);
-        pad.up(3);
-        expect(actions).toEqual([
-            { type: 'button', button: 1, down: true },
-            { type: 'button', button: 1, down: false },
-        ]);
+        expect(state.buttons[PAD.A].pressed).toBe(true);
         const off = up.key / 2 + up.gap / 2;
         pad.down(4, up.cx, up.cy - off);
         expect(state.buttons[PAD.UP].pressed).toBe(true);
         expect(state.buttons[PAD.RIGHT].pressed).toBe(false);
         pad.down(5, up.cx, up.cy);
         expect(state.buttons[PAD.DOWN].pressed).toBe(false);
-        expect(state.buttons[PAD.UP].pressed).toBe(true);
-        const rad = up.key * 0.28;
-        const gapX = up.cx + (off - up.key + 2 * rad) / 2;
-        const gapY = up.cy + (-off + up.key - 2 * rad) / 2;
-        pad.down(6, gapX, gapY);
+        pad.up(4);
+        pad.up(5);
+        const diag = off * 0.92;
+        pad.down(6, up.cx + diag / Math.SQRT2, up.cy - diag / Math.SQRT2);
         expect(state.buttons[PAD.UP].pressed).toBe(true);
         expect(state.buttons[PAD.RIGHT].pressed).toBe(true);
     });
@@ -314,6 +308,49 @@ describe('trackpad gestures', () => {
         expect(started.some((a) => a.type === 'move')).toBe(true);
         expect(started.some((a) => a.type === 'button')).toBe(false);
         expect(drag.up(1)).toEqual([{ type: 'tracking', on: false }]);
+    });
+
+    it('treats the picture as a touchscreen', () => {
+        let t = 0;
+        const s = createStreamTouch({ now: () => t, holdMs: 500, slop: 14 });
+        s.down(1, 10, 20);
+        t = 40;
+        expect(s.up(1)).toEqual([
+            { type: 'abs', x: 10, y: 20 },
+            { type: 'button', button: 1, down: true },
+            { type: 'button', button: 1, down: false },
+        ]);
+        t = 0;
+        s.down(1, 10, 20);
+        t = 500;
+        expect(s.hold()).toEqual([
+            { type: 'abs', x: 10, y: 20 },
+            { type: 'button', button: 3, down: true },
+            { type: 'button', button: 3, down: false },
+        ]);
+        expect(s.up(1)).toEqual([]);
+        s.down(1, 0, 0);
+        const drag = s.move(1, 30, 8);
+        expect(drag).toEqual([
+            { type: 'abs', x: 30, y: 8 },
+            { type: 'button', button: 1, down: true },
+        ]);
+        expect(s.move(1, 40, 12)).toEqual([{ type: 'abs', x: 40, y: 12 }]);
+        expect(s.up(1)).toEqual([{ type: 'button', button: 1, down: false }]);
+        s.down(1, 0, 0);
+        s.down(2, 20, 0);
+        expect(s.up(2)).toEqual([]);
+        expect(s.up(1)).toEqual([
+            { type: 'abs', x: 0, y: 0 },
+            { type: 'button', button: 3, down: true },
+            { type: 'button', button: 3, down: false },
+        ]);
+        s.down(1, 0, 0);
+        s.down(2, 40, 0);
+        const scroll = s.move(2, 40, 30);
+        expect(scroll[0]).toMatchObject({ type: 'scroll' });
+        expect(scroll[0].dy).toBeGreaterThan(0);
+        expect(scroll.some((a) => a.type === 'abs')).toBe(false);
     });
 
     it('maps a finger on the picture to an absolute press', () => {
@@ -576,7 +613,7 @@ describe('pad editor', () => {
         host.remove();
     });
 
-    it('drags the trackpad without reading layout on every move, and sends no absolute point', () => {
+    it('moves a stick without reading layout on every move, and sends no absolute point', () => {
         const host = document.createElement('div');
         document.body.appendChild(host);
         const state = new TouchPadState();
@@ -603,8 +640,8 @@ describe('pad editor', () => {
         };
         view.relayout();
         reads = 0;
-        const track = layoutDuoPad({ width: 393, height: 196 }).controls.find(
-            (c) => c.id === 'trackpad',
+        const stick = layoutDuoPad({ width: 393, height: 196 }).controls.find(
+            (c) => c.id === 'stick-left',
         );
         const fire = (type, x, y) => {
             const ev = new MouseEvent(type, {
@@ -618,15 +655,13 @@ describe('pad editor', () => {
             Object.defineProperty(ev, 'buttons', { value: type === 'pointerup' ? 0 : 1 });
             layer.dispatchEvent(ev);
         };
-        fire('pointerdown', track.cx, track.cy);
-        fire('pointermove', track.cx + 12, track.cy + 4);
-        fire('pointermove', track.cx + 20, track.cy + 9);
-        fire('pointerup', track.cx + 20, track.cy + 9);
+        fire('pointerdown', stick.restX, stick.restY);
+        fire('pointermove', stick.restX + 12, stick.restY + 4);
+        fire('pointermove', stick.restX + 20, stick.restY + 9);
+        fire('pointerup', stick.restX + 20, stick.restY + 9);
         expect(reads).toBe(1);
-        expect(changes).toEqual([]);
         expect(actions.some((a) => a.type === 'abs')).toBe(false);
-        expect(actions.some((a) => a.type === 'move' && a.dx === 12 && a.dy === 4)).toBe(true);
-        expect(actions.some((a) => a.type === 'mousemove' && 'x' in a)).toBe(false);
+        expect(actions.some((a) => a.type === 'move')).toBe(false);
         const a = layoutDuoPad({ width: 393, height: 196 }).controls.find((c) => c.id === 'a');
         fire('pointerdown', a.cx, a.cy);
         expect(state.buttons[PAD.A].pressed).toBe(true);
@@ -664,9 +699,9 @@ describe('bottom panel', () => {
             },
         });
         panel.mount();
-        expect(root.querySelector('.duo-clicks')).toBeTruthy();
-        expect(root.querySelectorAll('.duo-click')).toHaveLength(3);
+        expect(root.querySelector('.duo-clicks')).toBeNull();
         expect(root.querySelector('.duo-kb')).toBeTruthy();
+        expect(root.querySelector('.duo-stream-touch')).toBeTruthy();
         root.querySelector('[data-mode="pad"]').dispatchEvent(
             new MouseEvent('pointerdown', { bubbles: true }),
         );
@@ -679,10 +714,58 @@ describe('bottom panel', () => {
             new MouseEvent('pointerdown', { bubbles: true }),
         );
         expect(panel.mode).toBe('touch');
-        expect(root.querySelector('.duo-kb')).toBeTruthy();
-        expect(root.querySelector('.duo-clicks')).toBeNull();
+        expect(root.querySelector('.duo-kb')).toBeNull();
+        expect(root.querySelector('.duo-controller')).toBeTruthy();
+        expect(root.classList.contains('is-stream-touch')).toBe(true);
         expect(pad).toBeNull();
+        const picture = document.createElement('div');
+        const area = document.createElement('div');
+        area.appendChild(picture);
+        root.appendChild(area);
+        const abs = [];
+        const buttons = [];
         panel.destroy();
+        const touch = new DuoPanel(root, {
+            mode: 'pad',
+            sendKey: () => {},
+            move: () => {},
+            button: (b, down) => buttons.push([b, down]),
+            wheel: () => {},
+            abs: (x, y) => abs.push([x, y]),
+            onMode: () => {},
+            onPad: () => {},
+        });
+        touch.mount();
+        touch.bindPicture(picture);
+        const ptr = (type, id, x, y) => {
+            const ev = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y });
+            Object.defineProperty(ev, 'pointerId', { value: id });
+            picture.dispatchEvent(ev);
+        };
+        ptr('pointerdown', 1, 40, 50);
+        ptr('pointerup', 1, 42, 51);
+        expect(abs).toEqual([[40, 50]]);
+        expect(buttons).toEqual([
+            [1, true],
+            [1, false],
+        ]);
+        const leak = document.createElement('div');
+        leak.className = 'duo-panel';
+        picture.appendChild(leak);
+        abs.length = 0;
+        buttons.length = 0;
+        const leaked = new MouseEvent('pointerdown', {
+            bubbles: true,
+            cancelable: true,
+            clientX: 8,
+            clientY: 8,
+        });
+        Object.defineProperty(leaked, 'pointerId', { value: 2 });
+        leak.dispatchEvent(leaked);
+        expect(abs).toEqual([]);
+        expect(buttons).toEqual([]);
+        expect(leaked.defaultPrevented).toBe(false);
+        touch.destroy();
     });
 
     it('opens the settings sheet over the pad and drops a held button', () => {
@@ -784,7 +867,7 @@ function cornerGap(dpad) {
 function assertPadClear(layout, width, height) {
     const shapes = [];
     for (const c of layout.controls) {
-        if (c.kind === 'dpad' && c.shape === 'keys') {
+        if (c.kind === 'dpad' && (c.shape === 'keys' || c.shape === 'ring')) {
             const off = c.key / 2 + c.gap / 2;
             for (const [dx, dy] of [
                 [0, -1],

@@ -48,35 +48,42 @@ function fKey(n) {
 }
 
 /**
- * Rows of the on-screen keyboard. The Fn layer swaps the number row for
- * F1–F12; it is a local layer, not a key the host sees.
+ * Rows of the full-width keyboard. Fn swaps the number row for F1–F12 and
+ * Del, and adds Home, End, PgUp and PgDn. It is a local layer, not a key
+ * the host sees. A tap on Ctrl, Alt, Shift or Win latches; a second tap
+ * locks it.
  * @param {boolean} [fn]
  */
 export function keyboardRows(fn = false) {
     const number = fn
-        ? [key('Esc', 0x1b), ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(fKey)]
+        ? [
+              key('Esc', 0x1b, { flex: 1.15 }),
+              ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(fKey),
+              key('Del', 0x2e, { flex: 1.2 }),
+          ]
         : [
-              key('Esc', 0x1b),
+              key('Esc', 0x1b, { flex: 1.15 }),
+              key('Tab', 0x09, { flex: 1.25 }),
+              symbol('`', '`'),
               ...['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].map(digit),
               symbol('-', '-'),
               symbol('=', '='),
-              key('Bksp', 0x08, { flex: 1.4 }),
+              key('Bksp', 0x08, { flex: 1.6 }),
           ];
-    return [
+    const rows = [
         { id: 'number', keys: number },
         {
             id: 'qwerty',
             keys: [
-                key('Tab', 0x09, { flex: 1.4 }),
                 ...'qwertyuiop'.split('').map(letter),
                 symbol('[', '['),
                 symbol(']', ']'),
+                symbol('\\', '\\'),
             ],
         },
         {
             id: 'home',
             keys: [
-                key('Shift', MOD_VK.shift, { mod: 'shift', flex: 1.7 }),
                 ...'asdfghjkl'.split('').map(letter),
                 symbol(';', ';'),
                 symbol("'", "'"),
@@ -84,30 +91,45 @@ export function keyboardRows(fn = false) {
             ],
         },
         {
-            id: 'bottom',
+            id: 'shift',
             keys: [
-                key('Ctrl', MOD_VK.ctrl, { mod: 'ctrl', flex: 1.3 }),
-                key('Win', MOD_VK.meta, { mod: 'meta', flex: 1.2 }),
-                key('Alt', MOD_VK.alt, { mod: 'alt', flex: 1.2 }),
+                key('Shift', MOD_VK.shift, { mod: 'shift', flex: 1.7 }),
                 ...'zxcvbnm'.split('').map(letter),
                 symbol(',', ','),
                 symbol('.', '.'),
                 symbol('/', '/'),
+                key('Shift', MOD_VK.shift, { mod: 'shift', flex: 1.7 }),
             ],
         },
         {
-            id: 'space',
+            id: 'mods',
             keys: [
-                key('Fn', 0, { fn: true, flex: 1.2 }),
-                key('Swipe', 0, { role: 'swipe', flex: 1.35 }),
-                key('Space', 0x20, { char: ' ', flex: 4 }),
+                key('Fn', 0, { fn: true, flex: 0.9 }),
+                key('Ctrl', MOD_VK.ctrl, { mod: 'ctrl', flex: 1.05 }),
+                key('Alt', MOD_VK.alt, { mod: 'alt', flex: 0.95 }),
+                key('Win', MOD_VK.meta, { mod: 'meta', flex: 0.95 }),
+                key('Space', 0x20, { char: ' ', flex: 4.4 }),
+                key('Win', MOD_VK.meta, { mod: 'meta', flex: 0.95 }),
+                key('Alt', MOD_VK.alt, { mod: 'alt', flex: 0.95 }),
+                key('←', 0x25, { flex: 0.8 }),
+                key('↓', 0x28, { flex: 0.8 }),
+                key('↑', 0x26, { flex: 0.8 }),
+                key('→', 0x27, { flex: 0.8 }),
             ],
-        },
-        {
-            id: 'arrows',
-            keys: [key('←', 0x25), key('↓', 0x28), key('→', 0x27), key('↑', 0x26)],
         },
     ];
+    if (fn) {
+        rows.splice(1, 0, {
+            id: 'nav',
+            keys: [
+                key('Home', 0x24, { flex: 1.2 }),
+                key('End', 0x23, { flex: 1.2 }),
+                key('PgUp', 0x21, { flex: 1.2 }),
+                key('PgDn', 0x22, { flex: 1.2 }),
+            ],
+        });
+    }
+    return rows;
 }
 
 /** Every host key the keyboard can send, Fn layer included. */

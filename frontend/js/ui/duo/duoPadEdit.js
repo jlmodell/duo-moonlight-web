@@ -190,7 +190,7 @@ function placeFromFraction(c, o, width, height) {
             reach: d / 2,
             arm,
         };
-        if (c.shape === 'keys') {
+        if (c.shape === 'keys' || c.shape === 'ring') {
             next.key = arm;
             next.gap = Math.max(0, d - arm * 2);
         }
@@ -256,7 +256,7 @@ function setDiameter(c, d) {
         n.cy = box.cy;
         n.reach = (n.reach || 0) * scale;
         n.arm = (n.arm || 0) * scale;
-        if (n.shape === 'keys') {
+        if (n.shape === 'keys' || n.shape === 'ring') {
             n.key = (n.key || 0) * scale;
             n.gap = (n.gap || 0) * scale;
         }
