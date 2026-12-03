@@ -25,11 +25,7 @@ import {
     triggerLevel,
     writeDuoMode,
 } from '../js/ui/duo/duoLayout.js';
-import {
-    createStreamTouch,
-    scalePointerDelta,
-    takeWholeCounts,
-} from '../js/ui/duo/duoTrackpad.js';
+import { createStreamTouch, scalePointerDelta, takeWholeCounts } from '../js/ui/duo/duoTrackpad.js';
 import { createPictureZoom, panToFollow, pictureFraction } from '../js/ui/duo/duoZoom.js';
 import { isStreamDropError } from '../js/stream/ConnectionLost.js';
 import {
@@ -161,19 +157,19 @@ describe('bottom-half Xbox pad', () => {
             expect(c.cx ?? c.restX).toBeCloseTo((x / 100) * 1024, 0);
             expect(c.cy ?? c.restY).toBeCloseTo((y / 100) * 494, 0);
         };
-        at(byId.lb, 35.5, 8.5);
-        at(byId.lt, 13, 8.5);
-        at(byId.rb, 64.5, 8.5);
-        at(byId.rt, 87, 8.5);
-        at(byId.guide, 50, 34);
-        at(byId.xbox, 50, 56);
-        at(byId.view, 30, 26);
-        at(byId.menu, 64, 24);
-        at(byId['stick-left'], 17, 36);
-        at(byId['stick-right'], 62, 68);
-        at(byId.dpad, 34, 74);
-        at(byId.l3, 5.2, 52);
-        at(byId.r3, 76, 84);
+        at(byId.lb, 32.5, 8.5);
+        at(byId.lt, 12, 8.5);
+        at(byId.rb, 67.5, 8.5);
+        at(byId.rt, 88, 8.5);
+        at(byId.guide, 50, 36);
+        at(byId.xbox, 50, 58);
+        at(byId.view, 35, 28);
+        at(byId.menu, 63, 26);
+        at(byId['stick-left'], 16, 38);
+        at(byId['stick-right'], 66, 72);
+        at(byId.dpad, 32, 76);
+        at(byId.l3, 5.6, 56);
+        at(byId.r3, 80, 88);
         expect(layout.controls.some((c) => c.kind === 'trackpad')).toBe(false);
         expect(layout.shells).toHaveLength(2);
         expect(byId.lt.kind).toBe('trigger');
@@ -182,11 +178,18 @@ describe('bottom-half Xbox pad', () => {
         expect(byId.xbox.button).toBe(PAD.GUIDE);
         expect(byId.xbox.orb).toBe(true);
         expect(byId.menu.label).toBe('MENU');
-        expect(byId['stick-left'].radius * 2).toBeCloseTo(1024 * 0.16, 0);
+        expect(byId['stick-left'].radius * 2).toBeCloseTo(1024 * 0.15, 0);
         expect(byId.a.r * 2).toBeCloseTo(1024 * 0.082, 0);
         expect(byId.dpad.shape).toBe('ring');
-        expect(byId.dpad.key).toBeCloseTo(1024 * 0.066, 0);
+        expect(byId.dpad.key).toBeCloseTo(1024 * 0.078, 0);
+        expect(byId.dpad.key).toBeGreaterThan(byId.a.r * 2 * 0.9);
         expect(byId.dpad.gap).toBeGreaterThan(0);
+        const leftShell = layout.shells[0];
+        const rightShell = layout.shells[1];
+        expect(byId.guide.x).toBeGreaterThan(leftShell.x + leftShell.w + 8);
+        expect(byId.guide.x + byId.guide.w).toBeLessThan(rightShell.x - 8);
+        expect(byId.xbox.cx - byId.xbox.r).toBeGreaterThan(leftShell.x + leftShell.w + 8);
+        expect(byId.xbox.y).toBeGreaterThan(byId.guide.y + byId.guide.h);
         const stickRight = byId['stick-right'].restX + byId['stick-right'].radius;
         expect(byId.a.cx - byId.a.r).toBeGreaterThan(stickRight);
         assertPadClear(layout, 1024, 494);
@@ -738,7 +741,12 @@ describe('bottom panel', () => {
         touch.mount();
         touch.bindPicture(picture);
         const ptr = (type, id, x, y) => {
-            const ev = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y });
+            const ev = new MouseEvent(type, {
+                bubbles: true,
+                cancelable: true,
+                clientX: x,
+                clientY: y,
+            });
             Object.defineProperty(ev, 'pointerId', { value: id });
             picture.dispatchEvent(ev);
         };

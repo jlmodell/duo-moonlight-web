@@ -379,16 +379,21 @@ function px(pct, basis, scale) {
 function placePad(w, h, scale) {
     const cx = (pct) => (pct / 100) * w;
     const cy = (pct) => (pct / 100) * h;
-    const dStick = px(16, w, scale);
+    const dStick = px(15, w, scale);
     const dFace = px(8.2, w, scale);
-    const pitch = Math.max(px(10, w, scale), dFace + 4 * scale);
-    const dSmall = px(6.6, w, scale);
-    const dClick = px(6.2, w, scale);
-    const dKey = px(6.6, w, scale);
-    const keyGap = px(3.8, w, scale);
-    const dGuide = px(9.2, w, scale);
-    const pillW = px(19, w, scale);
-    const pillH = px(12, h, scale);
+    // Close diamond: a hair more than a button, so the four stay clear of each other.
+    const pitch = Math.max(px(9.05, w, scale), dFace + 3 * scale);
+    const dSmall = px(6.4, w, scale);
+    const dClick = px(6.0, w, scale);
+    // D-pad keys are just under the face buttons, with room for a faint ring.
+    const dKey = px(7.8, w, scale);
+    // Diagonal neighbors are closer than facing ones. The gap has to stay
+    // above 2px even on a 390-wide pane, where shrinking the scale would
+    // only make that gap smaller.
+    const keyGap = px(4.2, w, scale);
+    const dGuide = px(7.2, w, scale);
+    const pillW = px(17, w, scale);
+    const pillH = px(11, h, scale);
 
     /** @type {Array<any>} */
     const controls = [];
@@ -429,14 +434,14 @@ function placePad(w, h, scale) {
             buttons: [button],
         });
     };
-    pill('lt', 13, 8.5, PAD.LT, { kind: 'trigger', label: 'LT' });
-    pill('lb', 35.5, 8.5, PAD.LB, { label: 'LB' });
-    pill('rb', 64.5, 8.5, PAD.RB, { label: 'RB' });
-    pill('rt', 87, 8.5, PAD.RT, { kind: 'trigger', label: 'RT' });
+    pill('lt', 12, 8.5, PAD.LT, { kind: 'trigger', label: 'LT' });
+    pill('lb', 32.5, 8.5, PAD.LB, { label: 'LB' });
+    pill('rb', 67.5, 8.5, PAD.RB, { label: 'RB' });
+    pill('rt', 88, 8.5, PAD.RT, { kind: 'trigger', label: 'RT' });
 
-    const faceCx = cx(83);
+    const faceCx = cx(81);
     // Below the shoulder pills. Higher than this, Y runs into RT.
-    const faceCy = cy(46);
+    const faceCy = cy(44);
     circle('y', 0, 0, dFace, PAD.Y, { face: 'y', label: 'Y' });
     circle('a', 0, 0, dFace, PAD.A, { face: 'a', label: 'A' });
     circle('x', 0, 0, dFace, PAD.X, { face: 'x', label: 'X' });
@@ -468,16 +473,16 @@ function placePad(w, h, scale) {
             restY: y,
         });
     };
-    stick('stick-left', 'left', 17, 36, dStick);
-    stick('stick-right', 'right', 62, 68, dStick);
+    stick('stick-left', 'left', 16, 38, dStick);
+    stick('stick-right', 'right', 66, 72, dStick);
 
-    circle('view', 30, 26, dSmall, PAD.VIEW, { label: 'VIEW' });
-    circle('menu', 64, 24, dSmall, PAD.MENU, { label: 'MENU' });
-    circle('l3', 5.2, 52, dClick, PAD.L3, { label: 'L3' });
-    circle('r3', 76, 84, dClick, PAD.R3, { label: 'R3' });
+    circle('view', 35, 28, dSmall, PAD.VIEW, { label: 'VIEW' });
+    circle('menu', 63, 26, dSmall, PAD.MENU, { label: 'MENU' });
+    circle('l3', 5.6, 56, dClick, PAD.L3, { label: 'L3' });
+    circle('r3', 80, 88, dClick, PAD.R3, { label: 'R3' });
 
-    const dpadCx = cx(34);
-    const dpadCy = cy(74);
+    const dpadCx = cx(32);
+    const dpadCy = cy(76);
     const cluster = dKey + keyGap + dKey;
     controls.push({
         id: 'dpad',
@@ -497,10 +502,10 @@ function placePad(w, h, scale) {
 
     // SHARE is the capture bit. The orb below it sends the same bit: the
     // virtual pad has one guide button, and both faces of it should press.
-    const shareW = px(10, w, scale);
-    const shareH = px(10, h, scale);
+    const shareW = px(6.6, w, scale);
+    const shareH = px(9, h, scale);
     const shareX = cx(50);
-    const shareY = cy(34);
+    const shareY = cy(36);
     controls.push({
         id: 'guide',
         kind: 'button',
@@ -515,14 +520,15 @@ function placePad(w, h, scale) {
         cy: shareY,
         buttons: [PAD.GUIDE],
     });
-    circle('xbox', 50, 56, dGuide, PAD.GUIDE, { orb: true });
+    circle('xbox', 50, 58, dGuide, PAD.GUIDE, { orb: true });
 
+    // A wide center gap so Share and Guide sit clear of both shells.
     const shell = (id, xPct) => ({
         id,
         x: cx(xPct),
-        y: cy(1.5),
-        w: px(46, w, scale),
-        h: px(97, h, scale),
+        y: cy(1.2),
+        w: px(42, w, scale),
+        h: px(96.5, h, scale),
     });
     const left = controls.find((c) => c.id === 'stick-left');
     const a = controls.find((c) => c.id === 'a');
@@ -530,7 +536,7 @@ function placePad(w, h, scale) {
         d: a.r * 2,
         radius: left.radius,
         controls,
-        shells: [shell('left', 1), shell('right', 53)],
+        shells: [shell('left', 1.2), shell('right', 56.8)],
     };
 }
 

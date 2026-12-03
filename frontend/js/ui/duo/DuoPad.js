@@ -340,6 +340,7 @@ export class DuoPadView {
             place(el, shell.x, shell.y, shell.w, shell.h);
             this._el.appendChild(el);
         }
+        this._drawFaceLinks(layout);
         const tracks = layout.controls.filter((c) => c.kind === 'trackpad');
         const rest = layout.controls.filter((c) => c.kind !== 'trackpad');
         for (const c of tracks) this._drawTrack(c);
@@ -351,6 +352,28 @@ export class DuoPadView {
         }
         this._drawHint();
         if (this._editing) this._drawEditChrome();
+    }
+
+    _drawFaceLinks(layout) {
+        const byId = Object.fromEntries(layout.controls.map((c) => [c.id, c]));
+        if (!byId.y || !byId.a || !byId.x || !byId.b) return;
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('class', 'duo-face-links');
+        svg.setAttribute('aria-hidden', 'true');
+        for (const [from, to] of [
+            ['y', 'x'],
+            ['y', 'b'],
+            ['a', 'x'],
+            ['a', 'b'],
+        ]) {
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            line.setAttribute('x1', String(byId[from].cx));
+            line.setAttribute('y1', String(byId[from].cy));
+            line.setAttribute('x2', String(byId[to].cx));
+            line.setAttribute('y2', String(byId[to].cy));
+            svg.appendChild(line);
+        }
+        this._el.appendChild(svg);
     }
 
     _drawTrack(c) {
@@ -442,14 +465,31 @@ export class DuoPadView {
             el.classList.add('is-orb');
             el.innerHTML =
                 '<svg viewBox="0 0 64 64" aria-hidden="true">' +
-                '<circle cx="32" cy="32" r="30" fill="#3dcc6e"/>' +
-                '<circle cx="32" cy="32" r="22" fill="none" stroke="#fff" stroke-width="2.4"/>' +
-                '<path d="M22 22l20 20M42 22L22 42" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>' +
+                '<defs>' +
+                '<radialGradient id="duoJoyOrbRim" cx="50%" cy="32%" r="72%">' +
+                '<stop offset="0%" stop-color="#8b919a"/>' +
+                '<stop offset="38%" stop-color="#2c3138"/>' +
+                '<stop offset="100%" stop-color="#07080a"/>' +
+                '</radialGradient>' +
+                '<radialGradient id="duoJoyOrbLit" cx="40%" cy="36%" r="64%">' +
+                '<stop offset="0%" stop-color="#e7ffef"/>' +
+                '<stop offset="26%" stop-color="#62e492"/>' +
+                '<stop offset="64%" stop-color="#1c8f44"/>' +
+                '<stop offset="100%" stop-color="#0b3018"/>' +
+                '</radialGradient>' +
+                '</defs>' +
+                '<circle cx="32" cy="32" r="31" fill="url(#duoJoyOrbRim)"/>' +
+                '<circle cx="32" cy="32" r="30.2" fill="none" stroke="rgba(255,255,255,0.42)" stroke-width="1.1"/>' +
+                '<circle cx="32" cy="32" r="21.5" fill="url(#duoJoyOrbLit)"/>' +
+                '<ellipse cx="24" cy="17" rx="11" ry="4.5" fill="rgba(255,255,255,0.34)"/>' +
+                '<path d="M22 19 C28 33 33 37 44 47" fill="none" stroke="#f4fff8" stroke-width="2.8" stroke-linecap="round"/>' +
+                '<path d="M44 19 C36 31 31 36 20 47" fill="none" stroke="#f4fff8" stroke-width="2.8" stroke-linecap="round"/>' +
                 '</svg>';
             const cap = document.createElement('div');
             cap.className = 'duo-orb-caption';
             cap.textContent = 'GUIDE';
-            place(cap, c.cx - 40, c.y + c.h + 4, 80, 16);
+            const capW = Math.min(88, Math.max(48, this._size.width * 0.1));
+            place(cap, c.cx - capW / 2, c.y + c.h + 3, capW, 14);
             this._el.appendChild(cap);
             word = 'GUIDE';
         } else {
@@ -485,6 +525,11 @@ export class DuoPadView {
             const key = c.key || c.arm || c.w * 0.34;
             const gap = Number.isFinite(c.gap) ? c.gap : Math.max(0, c.w - key * 2);
             const off = key / 2 + gap / 2;
+            const halo = document.createElement('div');
+            halo.className = 'duo-dpad-halo';
+            const haloR = off + key / 2 + 6;
+            place(halo, c.w / 2 - haloR, c.h / 2 - haloR, haloR * 2, haloR * 2);
+            el.appendChild(halo);
             for (const [name, arrow, dx, dy] of [
                 ['up', '▲', 0, -1],
                 ['down', '▼', 0, 1],
