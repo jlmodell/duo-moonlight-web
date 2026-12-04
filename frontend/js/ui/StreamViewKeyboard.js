@@ -17,6 +17,7 @@
 
 import { Toast } from './Toast.js';
 import { t } from '../i18n/i18n.js';
+import { syncDuoViewport } from './duo/duoLayout.js';
 
 /** How much of the bottom of the layout viewport the soft keyboard hides
  *  before we consider it open (an accessory bar alone is smaller than this). */
@@ -687,10 +688,15 @@ export class StreamViewKeyboard {
             // owns the offset; otherwise follow the visible area, as for the
             // keyboard, so the header at least stays on screen.
             if (vv.offsetTop > 1 && (window.scrollX || window.scrollY)) window.scrollTo(0, 0);
-            const shifted = vv.offsetTop > 1;
-            this.streamEl.style.bottom = shifted ? 'auto' : '';
-            this.streamEl.style.top = shifted ? vv.offsetTop + 'px' : '';
-            this.streamEl.style.height = shifted ? vv.height + 'px' : '';
+            if (this.streamEl.classList.contains('is-duo')) {
+                // The split overlay follows the visible viewport, not inset:0.
+                syncDuoViewport(this.streamEl, vv, window.innerHeight);
+            } else {
+                const shifted = vv.offsetTop > 1;
+                this.streamEl.style.bottom = shifted ? 'auto' : '';
+                this.streamEl.style.top = shifted ? vv.offsetTop + 'px' : '';
+                this.streamEl.style.height = shifted ? vv.height + 'px' : '';
+            }
             this._hideKbToolbar();
             // Closing the keyboard puts the picture back where it was before:
             // the clamp to the shorter area moved it, not the user (iPhone,

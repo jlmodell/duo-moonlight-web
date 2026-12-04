@@ -15,6 +15,16 @@
     padding-right: env(safe-area-inset-right);
     box-sizing: border-box;
     --duo-split-nudge: 44px;
+    /* iOS Safari's layout viewport (`inset: 0`, `100vh`) stops short of the
+       glass, so the bar sat above a strip of page background. 100dvh is the
+       visible viewport; the home-indicator band stays inside the panel. */
+    top: 0;
+    right: 0;
+    left: 0;
+    bottom: auto;
+    height: 100vh;
+    height: -webkit-fill-available;
+    height: 100dvh;
 }
 
 /* iOS keeps taps in the status-bar / Dynamic Island band, so the buttons
@@ -77,18 +87,20 @@
     z-index: 1;
 }
 
-/* Pad mode lays the picture under the glass shells. The top of the frame
-   stays clear; the rest shows through the orange. */
-.stream-overlay.is-duo:has(.duo-panel.is-pad) .stream-canvas-area,
-.stream-overlay.is-duo.stream-css-fs:has(.duo-panel.is-pad) .stream-canvas-area {
-    grid-row: 1 / span 2;
+/* Pad and Keys lock the picture to the top pane. Nothing is drawn under the
+   panel: object-fit contain keeps every edge of the frame in that pane, and
+   the absolute-touch mapping reads that same box. Touch mode is the exception
+   and spans both rows below. */
+.stream-overlay.is-duo:not(.is-stream-touch) .stream-canvas-area {
+    grid-row: 1;
     overflow: hidden;
+    background: #000;
 }
 
-.stream-overlay.is-duo:has(.duo-panel.is-pad) .stream-video,
-.stream-overlay.is-duo:has(.duo-panel.is-pad) .stream-canvas {
-    object-fit: cover;
-    object-position: center 30%;
+.stream-overlay.is-duo:not(.is-stream-touch) .stream-video,
+.stream-overlay.is-duo:not(.is-stream-touch) .stream-canvas {
+    object-fit: contain;
+    object-position: center center;
 }
 
 /* iOS CSS-fullscreen pins the picture over the whole screen. In the split
@@ -102,6 +114,8 @@
 .stream-overlay.is-duo .duo-panel {
     grid-row: 2;
     grid-column: 1;
+    align-self: stretch;
+    height: 100%;
     min-height: 0;
     min-width: 0;
 }
@@ -581,7 +595,9 @@
     background: var(--surface-3, #161e28);
     color: #eafdff;
     box-shadow: none;
-    font: 600 13px/1 system-ui, sans-serif;
+    font:
+        600 13px/1 system-ui,
+        sans-serif;
     letter-spacing: 0.01em;
     text-transform: none;
     white-space: nowrap;
@@ -714,13 +730,14 @@
     flex: 1;
 }
 
+/* The shells stay translucent. Their backdrop is this panel, not the picture. */
 .duo-panel.is-pad {
-    background: transparent;
+    background: #10141a;
     border-top-color: transparent;
 }
 
 .duo-panel.is-pad .duo-modes {
-    background: rgba(8, 10, 14, 0.92);
+    background: #10141a;
     border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 

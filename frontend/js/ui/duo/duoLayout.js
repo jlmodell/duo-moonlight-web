@@ -215,6 +215,41 @@ export function readSafeInsets(win) {
 }
 
 /**
+ * Keep the Duo overlay on the glass the user can see.
+ *
+ * `inset: 0` follows the layout viewport. On iOS that viewport (`100vh`) is
+ * often a different height from the visible area, and the bar then sits above
+ * a strip of page background. CSS uses `100dvh` for the common case. When the
+ * visual viewport disagrees with the layout height — toolbars, the keyboard,
+ * or a page shifted inside the layout viewport — pin the overlay to that
+ * visible box. When they agree, drop the inline size so `100dvh` still tracks
+ * the toolbars.
+ *
+ * @param {HTMLElement|null} el
+ * @param {{height?: number, offsetTop?: number}|null|undefined} vv
+ * @param {number} [layoutHeight]
+ * @returns {{pinned: boolean, top: number, height: number}}
+ */
+export function syncDuoViewport(el, vv, layoutHeight) {
+    const clear = { pinned: false, top: 0, height: 0 };
+    if (!el) return clear;
+    const visible = vv && vv.height > 0 ? vv.height : 0;
+    const top = vv && vv.offsetTop > 0 ? vv.offsetTop : 0;
+    const layout = layoutHeight > 0 ? layoutHeight : 0;
+    const differs = visible > 0 && (top > 1 || (layout > 0 && Math.abs(visible - layout) > 1));
+    if (!differs) {
+        el.style.top = '';
+        el.style.bottom = '';
+        el.style.height = '';
+        return clear;
+    }
+    el.style.bottom = 'auto';
+    el.style.top = top + 'px';
+    el.style.height = visible + 'px';
+    return { pinned: true, top, height: visible };
+}
+
+/**
  * The top pane in device pixels when the split is on, otherwise null.
  * Uses the live picture box once the overlay exists, so Auto matches the
  * pixels under the status bar rather than a header row.
