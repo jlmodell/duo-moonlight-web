@@ -139,6 +139,34 @@ describe('touch keyboard bar placement', () => {
         expect(inset()).toBe('');
     });
 
+    it('pins a Duo overlay to a shorter visible viewport, then lets 100dvh track when they match', () => {
+        const v = view();
+        v.streamEl.classList.add('is-duo');
+        viewport(900, 800, 0);
+        v._handleViewportResize();
+        expect(v.streamEl.style.height).toBe('800px');
+        expect(v.streamEl.style.top).toBe('0px');
+        expect(v.streamEl.style.bottom).toBe('auto');
+        viewport(800, 800, 0);
+        v._handleViewportResize();
+        expect(v.streamEl.style.height).toBe('');
+        expect(v.streamEl.style.top).toBe('');
+        expect(v.streamEl.style.bottom).toBe('');
+    });
+
+    it('follows a Duo overlay when the visible area starts below the layout top', () => {
+        const v = view();
+        v.streamEl.classList.add('is-duo');
+        viewport(800, 800);
+        v._handleViewportResize();
+        // Same glass, shifted down: not a keyboard (nothing is hidden).
+        viewport(800, 760, 40);
+        v._handleViewportResize();
+        expect(v.streamEl.style.top).toBe('40px');
+        expect(v.streamEl.style.height).toBe('760px');
+        expect(v.streamEl.style.bottom).toBe('auto');
+    });
+
     it('drops the lift when the keyboard closes', () => {
         const v = view();
         viewport(800, 800);

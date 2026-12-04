@@ -124,6 +124,11 @@ export class DuoController {
             force,
         });
         root.classList.toggle('is-duo', this._active);
+        // Fit immediately. A viewport event also runs this, but turning the
+        // split on does not fire one, and the keyboard path owns the box
+        // while a field is focused.
+        if (typeof this.view._handleViewportResize === 'function')
+            this.view._handleViewportResize();
         this._paintButton(force);
         if (this._active) this._ensurePanel();
         else this._removePanel();
@@ -202,6 +207,10 @@ export class DuoController {
             onMode: (mode) => {
                 writeDuoMode(storage(), mode);
                 if (mode !== 'pad') this._detachPad();
+                // The picture box changes with the mode. Drop the cached rect
+                // so the next tap maps into the pane that is on screen.
+                if (typeof this.view._invalidateMediaRect === 'function')
+                    this.view._invalidateMediaRect();
             },
             onPad: (state) => this._onPad(state),
             onQuality: (patch) => {

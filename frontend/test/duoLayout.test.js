@@ -15,6 +15,7 @@ import {
     duoPadIds,
     duoPaneDeviceSize,
     duoPanes,
+    syncDuoViewport,
     duoSplitActive,
     estimateHeaderCss,
     evenDevicePx,
@@ -140,6 +141,38 @@ describe('Auto resolution for the top pane', () => {
         });
         store.setItem('mw_duo_force', 'off');
         expect(measureDuoPane(win, store)).toBeNull();
+    });
+});
+
+describe('visible viewport', () => {
+    it('pins the overlay when the glass is shorter or shifted, and lets 100dvh track when they match', () => {
+        const el = document.createElement('div');
+        expect(syncDuoViewport(el, { height: 800, offsetTop: 0 }, 900)).toEqual({
+            pinned: true,
+            top: 0,
+            height: 800,
+        });
+        expect(el.style.height).toBe('800px');
+        expect(el.style.top).toBe('0px');
+        expect(el.style.bottom).toBe('auto');
+
+        expect(syncDuoViewport(el, { height: 700, offsetTop: 40 }, 900)).toEqual({
+            pinned: true,
+            top: 40,
+            height: 700,
+        });
+        expect(el.style.top).toBe('40px');
+        expect(el.style.height).toBe('700px');
+
+        expect(syncDuoViewport(el, { height: 900, offsetTop: 0 }, 900)).toEqual({
+            pinned: false,
+            top: 0,
+            height: 0,
+        });
+        expect(el.style.height).toBe('');
+        expect(el.style.top).toBe('');
+        expect(el.style.bottom).toBe('');
+        expect(syncDuoViewport(null, { height: 10, offsetTop: 0 }, 10).pinned).toBe(false);
     });
 });
 
