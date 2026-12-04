@@ -70,7 +70,9 @@ export class DuoPanel {
         el.addEventListener('touchend', stop, { passive: false });
         const bar = document.createElement('div');
         bar.className = 'duo-modes';
-        bar.setAttribute('role', 'tablist');
+        const tabs = document.createElement('div');
+        tabs.className = 'duo-mode-tabs';
+        tabs.setAttribute('role', 'tablist');
         for (const mode of DUO_MODES) {
             const btn = document.createElement('button');
             btn.type = 'button';
@@ -83,7 +85,7 @@ export class DuoPanel {
                 e.stopPropagation();
                 this.setMode(mode);
             });
-            bar.appendChild(btn);
+            tabs.appendChild(btn);
         }
         const chip = document.createElement('div');
         chip.className = 'duo-stream-touch';
@@ -104,7 +106,7 @@ export class DuoPanel {
         });
         const slot = document.createElement('div');
         slot.className = 'duo-stream-ctrls';
-        bar.append(chip, slot, gear);
+        bar.append(tabs, chip, slot, gear);
         this.controlSlot = slot;
         const body = document.createElement('div');
         body.className = 'duo-body';

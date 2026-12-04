@@ -134,6 +134,7 @@
     position: relative;
     z-index: 320;
     display: flex;
+    justify-content: flex-start;
     gap: 4px;
     flex: 0 0 auto;
     align-items: center;
@@ -144,10 +145,17 @@
     overflow: visible;
 }
 
-.duo-mode {
-    flex: 1 1 0;
+.duo-mode-tabs {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 1 auto;
     min-width: 0;
-    max-width: 84px;
+}
+
+.duo-mode {
+    flex: 0 0 auto;
+    min-width: max-content;
     box-sizing: border-box;
     display: inline-flex;
     align-items: center;
@@ -160,9 +168,31 @@
     font: 600 12px/1 inherit;
     letter-spacing: 0.02em;
     text-transform: uppercase;
-    padding: 0 4px;
+    padding: 0 8px;
     border-radius: 8px;
     cursor: pointer;
+}
+
+/* Wide row: the tab group grows on the left, and the chip, the stream
+   buttons, and the gear share the remaining width out to the right edge. */
+@media (min-width: 680px) {
+    .duo-modes {
+        justify-content: space-between;
+        gap: 8px;
+        padding: 6px 8px 4px;
+    }
+
+    .duo-mode-tabs {
+        flex: 1 1 auto;
+        max-width: 480px;
+        gap: 8px;
+    }
+
+    .duo-mode {
+        flex: 1 1 0;
+        min-width: 64px;
+        padding: 0 8px;
+    }
 }
 
 .duo-mode.is-on {
@@ -1150,8 +1180,15 @@
 
 @media (max-width: 430px) {
     .duo-modes {
+        justify-content: flex-start;
         gap: 2px;
         padding: 4px 3px;
+    }
+
+    .duo-mode-tabs {
+        flex: 0 1 auto;
+        max-width: none;
+        gap: 2px;
     }
 
     .duo-mode {
