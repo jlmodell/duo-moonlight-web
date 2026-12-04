@@ -25,7 +25,7 @@ function button(id, className) {
 }
 
 describe('docking the stream buttons', () => {
-    it('moves keyboard, Duo, Share and Stop into the mode slot, in that order', () => {
+    it('moves Duo, Share and Stop into the mode slot, and hides the keyboard button', () => {
         const header = document.createElement('div');
         const slot = document.createElement('div');
         const kbd = button('btn-stream-keyboard', 'btn btn-stream-kbd');
@@ -36,22 +36,22 @@ describe('docking the stream buttons', () => {
         const quit = button('btn-stream-quit', 'btn stream-quit-btn');
         header.append(quit, kbd, duo);
         dockStreamControls(header, slot);
-        expect(header.contains(kbd)).toBe(false);
+        expect(header.contains(kbd)).toBe(true);
+        expect(kbd.hidden).toBe(true);
         expect([...slot.children].map((n) => n.className)).toEqual([
-            'btn btn-stream-kbd',
             'btn stream-duo-btn',
             'btn stream-quit-btn',
         ]);
         header.appendChild(share);
         dockStreamControls(header, slot);
         expect([...slot.children].map((n) => n.className)).toEqual([
-            'btn btn-stream-kbd',
             'btn stream-duo-btn',
             'share-menu',
             'btn stream-quit-btn',
         ]);
         undockStreamControls(header, slot);
         expect(slot.childElementCount).toBe(0);
+        expect(kbd.hidden).toBe(false);
         expect(header.querySelector('#btn-stream-quit')).toBe(quit);
         expect(header.querySelector('.share-menu')).toBe(share);
     });

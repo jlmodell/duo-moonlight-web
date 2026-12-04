@@ -1492,6 +1492,10 @@
         "hitDebug": "Show what a tap hits",
         "trackpad": "Trackpad",
         "trackpadHint": "tap = click · 2-finger tap = right click",
-        "padHint": "Reset gives the new layout"
+        "padHint": "Reset gives the Joy-Con pad",
+        "touchEnabled": "Touch enabled",
+        "touchEnabledHint": "Tap or drag on the stream",
+        "streamTouch": "Stream touch",
+        "controller": "Controller"
     }
 }

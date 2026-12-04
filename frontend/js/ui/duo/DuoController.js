@@ -324,21 +324,26 @@ export class DuoController {
         if (target && target.closest && target.closest('button, .duo-panel, .stream-header'))
             return;
         if (e.type === 'pointerdown') {
-            if (this._zoom.down(e.pointerId, e.clientX, e.clientY)) {
-                e.preventDefault();
-                e.stopPropagation();
-                if (this._panel && typeof this._panel.cancelPicture === 'function')
-                    this._panel.cancelPicture();
-            }
+            // A second finger is a scroll until the distance actually changes.
+            // Stopping it here used to cancel the picture before a two-finger
+            // drag could scroll.
+            this._zoom.down(e.pointerId, e.clientX, e.clientY);
             return;
         }
         if (e.type === 'pointermove') {
             if (
                 this._zoom.fingerCount() >= 2 &&
-                this._zoom.move(e.pointerId, e.clientX, e.clientY)
+                this._zoom.move(e.pointerId, e.clientX, e.clientY) &&
+                (this._zoom.pinched() || this._zoom.state.zoom > 1.02)
             ) {
                 e.preventDefault();
                 e.stopPropagation();
+                if (
+                    this._zoom.pinched() &&
+                    this._panel &&
+                    typeof this._panel.cancelPicture === 'function'
+                )
+                    this._panel.cancelPicture();
                 this._applyZoomState();
             }
             return;

@@ -106,9 +106,9 @@ export function cycleDuoForce(force) {
 export function readDuoMode(storage) {
     try {
         const v = storage ? storage.getItem(DUO_MODE_KEY) : null;
-        return DUO_MODES.includes(v) ? v : 'keys';
+        return DUO_MODES.includes(v) ? v : 'touch';
     } catch (e) {
-        return 'keys';
+        return 'touch';
     }
 }
 
@@ -315,6 +315,7 @@ const REQUIRED = [
     'view',
     'menu',
     'guide',
+    'xbox',
     'dpad',
     'a',
     'b',
@@ -322,7 +323,6 @@ const REQUIRED = [
     'y',
     'stick-left',
     'stick-right',
-    'trackpad',
 ];
 
 /** Ids the bottom-half pad always has. */
@@ -331,30 +331,23 @@ export function duoPadIds() {
 }
 
 /**
- * Default pad for the bottom pane, matching the approved mockup.
+ * Default pad for the bottom pane: two Joy-Con shells and an Xbox button
+ * set. The shells are decoration. Centres are percentages of the panel.
+ * Round sizes are percentages of the width; pill height is a percentage of
+ * the height. On a panel too small for that they scale down together so
+ * nothing leaves the pane or overlaps.
+ * Reset draws this. A saved layout is applied on top and is not rewritten
+ * here. There is no pad trackpad: the picture is the touchscreen.
  *
- * Centres are percentages of the panel. Diameters are percentages of the
- * width, except the trackpad's height, which is a percentage of the height.
- * The layout is mirrored across the vertical centre. Buttons want at least
- * about 40px; on a panel too small for that they scale down together so
- * nothing leaves the pane or overlaps. Reset draws this. A saved layout is
- * applied on top and is not rewritten here.
- *
- * SHARE is the guide button (the virtual Xbox pad's capture/guide bit).
- * VIEW is Back/Select. START is Menu.
+ * SHARE sends the guide bit (the virtual Xbox pad's capture button). The
+ * orb in the gap sends that same bit. VIEW is Back/Select. MENU is Start.
  * @param {{width: number, height: number}} box
  */
-const PAD_MIN_PX = 40;
 /**
  * Corner radius of a d-pad key, as a fraction of the key. Matches the
  * border-radius DuoPad paints (`--duo-key-radius`).
  */
 export const DUO_DPAD_CORNER = 0.28;
-/**
- * Clear space between the rounded corners of neighbouring d-pad keys, as a
- * percent of the panel width. About 1mm on the Duo's open pad.
- */
-const DPAD_CORNER_GAP_PCT = 1.2;
 
 /**
  * Centre offset of one key from the cluster centre, so the quarter-circle
@@ -379,26 +372,28 @@ export function layoutDuoPad({ width, height }) {
     return layout;
 }
 
-function px(pct, basis, scale, floor) {
-    const raw = (pct / 100) * basis * scale;
-    return floor ? Math.max(PAD_MIN_PX * scale, raw) : raw;
+function px(pct, basis, scale) {
+    return (pct / 100) * basis * scale;
 }
 
 function placePad(w, h, scale) {
     const cx = (pct) => (pct / 100) * w;
     const cy = (pct) => (pct / 100) * h;
-    const dShoulder = px(6.8, w, scale, true);
-    const dSmall = px(5.1, w, scale, true);
-    const dStick = px(14.3, w, scale, true);
-    const dFace = px(8.5, w, scale, true);
-    const pitch = Math.max(px(9.3, w, scale, false), dFace + 3 * scale);
-    const dKey = px(6.6, w, scale, true);
-    // The 1.2% gap is between the rounded corners. The facing edges sit
-    // further apart, which is what keeps those corners from meeting.
-    const off = dpadKeyOffset(dKey, px(DPAD_CORNER_GAP_PCT, w, scale, false));
-    const keyGap = Math.max(0, 2 * off - dKey);
-    const trackW = px(28.8, w, scale, false);
-    const trackH = px(32, h, scale, false);
+    const dStick = px(15, w, scale);
+    const dFace = px(8.2, w, scale);
+    // Close diamond: a hair more than a button, so the four stay clear of each other.
+    const pitch = Math.max(px(9.05, w, scale), dFace + 3 * scale);
+    const dSmall = px(6.4, w, scale);
+    const dClick = px(6.0, w, scale);
+    // D-pad keys are just under the face buttons, with room for a faint ring.
+    const dKey = px(7.8, w, scale);
+    // Diagonal neighbors are closer than facing ones. The gap has to stay
+    // above 2px even on a 390-wide pane, where shrinking the scale would
+    // only make that gap smaller.
+    const keyGap = px(4.2, w, scale);
+    const dGuide = px(7.2, w, scale);
+    const pillW = px(17, w, scale);
+    const pillH = px(11, h, scale);
 
     /** @type {Array<any>} */
     const controls = [];
@@ -408,7 +403,8 @@ function placePad(w, h, scale) {
         const y = cy(yPct);
         controls.push({
             id,
-            kind: extra.kind || 'button',
+            kind: 'button',
+            ...extra,
             button,
             x: x - r,
             y: y - r,
@@ -418,30 +414,44 @@ function placePad(w, h, scale) {
             cy: y,
             r,
             buttons: [button],
-            ...extra,
         });
     };
-    circle('lb', 9.2, 10.6, dShoulder, PAD.LB);
-    circle('lt', 5.1, 24.0, dShoulder, PAD.LT, { kind: 'trigger' });
-    circle('rb', 90.8, 10.6, dShoulder, PAD.RB);
-    circle('rt', 94.9, 24.0, dShoulder, PAD.RT, { kind: 'trigger' });
-    // Guide is the capture/share bit this client can actually send.
-    circle('guide', 41.9, 10.6, dSmall, PAD.GUIDE, { guide: true, label: 'SHARE' });
-    circle('view', 50.0, 10.6, dShoulder, PAD.VIEW, { label: 'VIEW' });
-    circle('menu', 58.1, 10.6, dSmall, PAD.MENU, { label: 'START' });
+    const pill = (id, xPct, yPct, button, extra = {}) => {
+        const x = cx(xPct);
+        const y = cy(yPct);
+        controls.push({
+            id,
+            kind: 'button',
+            pill: true,
+            ...extra,
+            button,
+            x: x - pillW / 2,
+            y: y - pillH / 2,
+            w: pillW,
+            h: pillH,
+            cx: x,
+            cy: y,
+            buttons: [button],
+        });
+    };
+    pill('lt', 12, 8.5, PAD.LT, { kind: 'trigger', label: 'LT' });
+    pill('lb', 32.5, 8.5, PAD.LB, { label: 'LB' });
+    pill('rb', 67.5, 8.5, PAD.RB, { label: 'RB' });
+    pill('rt', 88, 8.5, PAD.RT, { kind: 'trigger', label: 'RT' });
 
-    const faceCx = cx(83);
-    const faceCy = cy(46);
-    circle('y', 0, 0, dFace, PAD.Y, { face: 'y' });
-    circle('a', 0, 0, dFace, PAD.A, { face: 'a' });
-    circle('x', 0, 0, dFace, PAD.X, { face: 'x' });
-    circle('b', 0, 0, dFace, PAD.B, { face: 'b' });
+    const faceCx = cx(81);
+    // Below the shoulder pills. Higher than this, Y runs into RT.
+    const faceCy = cy(44);
+    circle('y', 0, 0, dFace, PAD.Y, { face: 'y', label: 'Y' });
+    circle('a', 0, 0, dFace, PAD.A, { face: 'a', label: 'A' });
+    circle('x', 0, 0, dFace, PAD.X, { face: 'x', label: 'X' });
+    circle('b', 0, 0, dFace, PAD.B, { face: 'b', label: 'B' });
     const faceAt = { y: [0, -1], a: [0, 1], x: [-1, 0], b: [1, 0] };
     for (const c of controls) {
-        const off = faceAt[c.id];
-        if (!off) continue;
-        c.cx = faceCx + off[0] * pitch;
-        c.cy = faceCy + off[1] * pitch;
+        const face = faceAt[c.id];
+        if (!face) continue;
+        c.cx = faceCx + face[0] * pitch;
+        c.cy = faceCy + face[1] * pitch;
         c.x = c.cx - c.r;
         c.y = c.cy - c.r;
     }
@@ -463,16 +473,21 @@ function placePad(w, h, scale) {
             restY: y,
         });
     };
-    stick('stick-left', 'left', 17, 46, dStick);
-    stick('stick-right', 'right', 70.2, 72.3, dStick);
+    stick('stick-left', 'left', 16, 38, dStick);
+    stick('stick-right', 'right', 66, 72, dStick);
 
-    const dpadCx = cx(29.8);
-    const dpadCy = cy(72.3);
-    const cluster = dKey * 2 + keyGap;
+    circle('view', 35, 28, dSmall, PAD.VIEW, { label: 'VIEW' });
+    circle('menu', 63, 26, dSmall, PAD.MENU, { label: 'MENU' });
+    circle('l3', 5.6, 56, dClick, PAD.L3, { label: 'L3' });
+    circle('r3', 80, 88, dClick, PAD.R3, { label: 'R3' });
+
+    const dpadCx = cx(32);
+    const dpadCy = cy(76);
+    const cluster = dKey + keyGap + dKey;
     controls.push({
         id: 'dpad',
         kind: 'dpad',
-        shape: 'keys',
+        shape: 'ring',
         x: dpadCx - cluster / 2,
         y: dpadCy - cluster / 2,
         w: cluster,
@@ -485,32 +500,51 @@ function placePad(w, h, scale) {
         arm: dKey,
     });
 
-    circle('l3', 5.1, 89.4, dShoulder, PAD.L3, { label: 'LS' });
-    circle('r3', 94.9, 89.4, dShoulder, PAD.R3, { label: 'RS' });
-
-    const tx = cx(50);
-    const ty = cy(40.3);
+    // SHARE is the capture bit. The orb below it sends the same bit: the
+    // virtual pad has one guide button, and both faces of it should press.
+    const shareW = px(6.6, w, scale);
+    const shareH = px(9, h, scale);
+    const shareX = cx(50);
+    const shareY = cy(36);
     controls.push({
-        id: 'trackpad',
-        kind: 'trackpad',
-        cx: tx,
-        cy: ty,
-        w: trackW,
-        h: trackH,
-        x: tx - trackW / 2,
-        y: ty - trackH / 2,
+        id: 'guide',
+        kind: 'button',
+        pill: true,
+        button: PAD.GUIDE,
+        label: 'SHARE',
+        x: shareX - shareW / 2,
+        y: shareY - shareH / 2,
+        w: shareW,
+        h: shareH,
+        cx: shareX,
+        cy: shareY,
+        buttons: [PAD.GUIDE],
     });
+    circle('xbox', 50, 58, dGuide, PAD.GUIDE, { orb: true });
 
+    // A wide center gap so Share and Guide sit clear of both shells.
+    const shell = (id, xPct) => ({
+        id,
+        x: cx(xPct),
+        y: cy(1.2),
+        w: px(42, w, scale),
+        h: px(96.5, h, scale),
+    });
     const left = controls.find((c) => c.id === 'stick-left');
     const a = controls.find((c) => c.id === 'a');
-    return { d: a.r * 2, radius: left.radius, controls };
+    return {
+        d: a.r * 2,
+        radius: left.radius,
+        controls,
+        shells: [shell('left', 1.2), shell('right', 56.8)],
+    };
 }
 
 function padFits(layout, w, h) {
     const margin = 1;
     const shapes = [];
     for (const c of layout.controls) {
-        if (c.kind === 'dpad' && c.shape === 'keys') {
+        if (c.kind === 'dpad' && (c.shape === 'keys' || c.shape === 'ring')) {
             const off = c.key / 2 + c.gap / 2;
             const half = c.key / 2;
             for (const [dx, dy] of [

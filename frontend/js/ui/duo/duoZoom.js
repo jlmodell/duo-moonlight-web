@@ -52,6 +52,10 @@ export function createPictureZoom(opts = {}) {
         fingerCount() {
             return fingers.size;
         },
+        /** True once a two-finger gesture has changed the zoom, not just slid. */
+        pinched() {
+            return Math.abs(zoom - startZoom) > 0.06;
+        },
         reset() {
             zoom = 1;
             panX = 0;

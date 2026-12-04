@@ -221,6 +221,130 @@ export function createAbsoluteSession(opts = {}) {
 }
 
 /**
+ * The picture as a touchscreen while the Duo panel is up.
+ * A tap is a left click at that point. A long press, or a two-finger tap,
+ * is a right click. A one-finger drag holds the left button and follows the
+ * finger. A two-finger drag scrolls. Nothing here reads layout.
+ * @param {{holdMs?: number, slop?: number, now?: () => number}} [opts]
+ */
+export function createStreamTouch(opts = {}) {
+    const holdMs = opts.holdMs ?? 500;
+    const slop = opts.slop ?? 14;
+    const now =
+        opts.now || (() => (typeof performance !== 'undefined' ? performance.now() : Date.now()));
+    /** @type {Map<number, {x: number, y: number, sx: number, sy: number}>} */
+    const fingers = new Map();
+    let maxFingers = 0;
+    let moved = false;
+    let scrolled = false;
+    let rightSent = false;
+    let dragging = false;
+    let start = null;
+    let downAt = 0;
+    let lastMid = null;
+
+    const click = (button, x, y) => [
+        { type: 'abs', x, y },
+        { type: 'button', button, down: true },
+        { type: 'button', button, down: false },
+    ];
+    const mid = () => {
+        let x = 0;
+        let y = 0;
+        for (const f of fingers.values()) {
+            x += f.x;
+            y += f.y;
+        }
+        const n = fingers.size || 1;
+        return { x: x / n, y: y / n };
+    };
+
+    return {
+        down(id, x, y) {
+            if (fingers.size === 0) {
+                maxFingers = 0;
+                moved = false;
+                scrolled = false;
+                rightSent = false;
+                dragging = false;
+                start = { x, y };
+                downAt = now();
+                lastMid = null;
+            }
+            fingers.set(id, { x, y, sx: x, sy: y });
+            maxFingers = Math.max(maxFingers, fingers.size);
+            if (fingers.size >= 2) lastMid = mid();
+            if (fingers.size >= 2 && dragging) {
+                dragging = false;
+                return [{ type: 'button', button: 1, down: false }];
+            }
+            return [];
+        },
+        move(id, x, y) {
+            const f = fingers.get(id);
+            if (!f) return [];
+            f.x = x;
+            f.y = y;
+            if (Math.hypot(x - f.sx, y - f.sy) > slop) moved = true;
+            if (fingers.size >= 2) {
+                const here = mid();
+                const dx = lastMid ? here.x - lastMid.x : 0;
+                const dy = lastMid ? here.y - lastMid.y : 0;
+                lastMid = here;
+                if (!moved) return [];
+                scrolled = true;
+                if (!dx && !dy) return [];
+                return [{ type: 'scroll', dx, dy }];
+            }
+            if (rightSent || !moved) return [];
+            if (!dragging) {
+                dragging = true;
+                return [
+                    { type: 'abs', x, y },
+                    { type: 'button', button: 1, down: true },
+                ];
+            }
+            return [{ type: 'abs', x, y }];
+        },
+        /** A still finger that has been down for holdMs is a right click. */
+        hold() {
+            if (fingers.size !== 1 || moved || rightSent || dragging || !start) return [];
+            if (now() - downAt < holdMs) return [];
+            rightSent = true;
+            return click(3, start.x, start.y);
+        },
+        up(id) {
+            if (!fingers.has(id)) return [];
+            const f = fingers.get(id);
+            fingers.delete(id);
+            if (fingers.size > 0) {
+                lastMid = mid();
+                return [];
+            }
+            const actions = [];
+            if (dragging) {
+                actions.push({ type: 'button', button: 1, down: false });
+            } else if (!rightSent && !scrolled && maxFingers >= 2 && !moved) {
+                actions.push(...click(3, f.x, f.y));
+            } else if (!rightSent && !scrolled && maxFingers < 2 && !moved && start) {
+                actions.push(...click(1, start.x, start.y));
+            }
+            dragging = false;
+            maxFingers = 0;
+            return actions;
+        },
+        cancel() {
+            const actions = [];
+            if (dragging) actions.push({ type: 'button', button: 1, down: false });
+            fingers.clear();
+            dragging = false;
+            maxFingers = 0;
+            return actions;
+        },
+    };
+}
+
+/**
  * Scale a relative move. `gain` is the Duo trackpad multiplier (1 is the old
  * CSS-pixel speed). Acceleration uses finger speed in px/ms, so a slow drag
  * stays near the base gain and a flick goes further. Per-event distance is

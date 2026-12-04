@@ -1492,6 +1492,10 @@
         "hitDebug": "Dokunuşun neye denk geldiğini göster",
         "trackpad": "Dokunmatik yüzey",
         "trackpadHint": "dokunma = tık · iki parmak = sağ tık",
-        "padHint": "Sıfırla yeni düzeni getirir"
+        "padHint": "Sıfırla Joy-Con düzenini getirir",
+        "touchEnabled": "Dokunma açık",
+        "touchEnabledHint": "Akışta dokunun veya sürükleyin",
+        "streamTouch": "Akış dokunuşu",
+        "controller": "Kumanda"
     }
 }

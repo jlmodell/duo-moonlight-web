@@ -148,26 +148,18 @@ export class DuoKeyboard {
         haptic.appendChild(box);
 
         root.append(echo, suggest, haptic);
-        const base = keyboardRows(false).find((r) => r.id === 'number');
-        const fn = keyboardRows(true).find((r) => r.id === 'number');
-        root.append(this._row(base, 'is-base'), this._row(fn, 'is-fn'));
-
-        const lower = document.createElement('div');
-        lower.className = 'duo-kb-lower';
-        const main = document.createElement('div');
-        main.className = 'duo-kb-main';
-        for (const row of keyboardRows(false)) {
+        const baseRows = keyboardRows(false);
+        const fnRows = keyboardRows(true);
+        const baseNumber = baseRows.find((r) => r.id === 'number');
+        const fnNumber = fnRows.find((r) => r.id === 'number');
+        const nav = fnRows.find((r) => r.id === 'nav');
+        root.append(this._row(baseNumber, 'is-base'), this._row(fnNumber, 'is-fn'));
+        if (nav) root.append(this._row(nav, 'is-fn-nav'));
+        for (const row of baseRows) {
             if (row.id === 'number') continue;
-            if (row.id === 'arrows') {
-                lower.appendChild(this._row(row, 'duo-arrows'));
-                continue;
-            }
-            const el = this._row(row, '');
-            if (row.id === 'bottom' || row.id === 'space') main.appendChild(el);
-            else root.appendChild(el);
+            root.appendChild(this._row(row, ''));
         }
-        lower.prepend(main);
-        root.append(lower, svg, pop);
+        root.append(svg, pop);
         this._syncModClasses();
         this._syncSwipeLabel();
         if (this._echoText) this._echo.textContent = this._echoText;

@@ -14,13 +14,8 @@
  * so a preventDefault on touchstart cannot swallow it.
  */
 
-/** Keyboard, Duo, Share, Stop. Order is the order in the mode row. */
-export const STREAM_CONTROL_SELECTORS = [
-    '#btn-stream-keyboard',
-    '.stream-duo-btn',
-    '.share-menu',
-    '#btn-stream-quit',
-];
+/** Duo, Share, Stop. Keys mode is the keyboard, so the header keyboard button stays put and is hidden. */
+export const STREAM_CONTROL_SELECTORS = ['.stream-duo-btn', '.share-menu', '#btn-stream-quit'];
 
 /**
  * @param {ParentNode|null} header
@@ -43,6 +38,10 @@ export function dockStreamControls(header, slot) {
         previous = node;
         armDirectTap(node);
     }
+    const kbd =
+        (header && header.querySelector('#btn-stream-keyboard')) ||
+        (slot && slot.querySelector('#btn-stream-keyboard'));
+    if (kbd) kbd.hidden = true;
 }
 
 /**
@@ -55,6 +54,8 @@ export function undockStreamControls(header, slot) {
         const node = slot.querySelector(sel);
         if (node) header.appendChild(node);
     }
+    const kbd = header.querySelector('#btn-stream-keyboard');
+    if (kbd) kbd.hidden = false;
 }
 
 /**

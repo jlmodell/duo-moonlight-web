@@ -760,6 +760,45 @@ function applyOverrides(controls, overrides, { w, h, d, left, right, top, bottom
 
 /** The buttons a dpad means under a finger, diagonals included. */
 function dpadButtons(c, x, y) {
+    if (c.shape === 'ring') {
+        const key = c.key || c.arm || c.w * 0.34;
+        const gap = Number.isFinite(c.gap) ? c.gap : Math.max(0, c.w - key * 2);
+        const half = key / 2;
+        const off = half + gap / 2;
+        const spots = [
+            [PAD.UP, 0, -1],
+            [PAD.DOWN, 0, 1],
+            [PAD.LEFT, -1, 0],
+            [PAD.RIGHT, 1, 0],
+        ];
+        const held = [];
+        for (const [button, sx, sy] of spots) {
+            if (Math.hypot(x - (c.cx + sx * off), y - (c.cy + sy * off)) <= half) {
+                held.push(button);
+            }
+        }
+        if (held.length) return held;
+        const dx = x - c.cx;
+        const dy = y - c.cy;
+        const dist = Math.hypot(dx, dy);
+        // The gaps between the four buttons still count, including a diagonal.
+        // The middle of the ring does not.
+        if (dist < half * 0.65 || dist > off + half * 0.35) return [];
+        const octant = Math.round(Math.atan2(dy, dx) / (Math.PI / 4));
+        return (
+            {
+                0: [PAD.RIGHT],
+                1: [PAD.RIGHT, PAD.DOWN],
+                2: [PAD.DOWN],
+                3: [PAD.DOWN, PAD.LEFT],
+                4: [PAD.LEFT],
+                '-4': [PAD.LEFT],
+                '-3': [PAD.LEFT, PAD.UP],
+                '-2': [PAD.UP],
+                '-1': [PAD.UP, PAD.RIGHT],
+            }[octant] || []
+        );
+    }
     if (c.shape === 'keys') {
         const key = c.key || c.arm || c.w * 0.34;
         const gap = Number.isFinite(c.gap) ? c.gap : Math.max(0, c.w - key * 2);
