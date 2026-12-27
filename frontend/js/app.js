@@ -70,6 +70,7 @@ import {
 // debug mode (util/ClientLog.js).
 import { keepClientLogOff, refreshClientLog } from './util/ClientLog.js';
 import { HostListView } from './ui/HostListView.js';
+import { armLaunchForApp, clearLaunchMode } from './ui/duo/singleApp.js';
 import { StreamView } from './ui/StreamView.js';
 import { lockLandscape } from './ui/StreamViewFullscreen.js';
 import { SettingsView, isDebugBuild, launchEnhancerAlgo } from './ui/SettingsView.js';
@@ -2685,6 +2686,10 @@ export const MoonlightApp = {
             console.warn(`[MW] Launch of "${app.name}" ignored: state=${this.state}`);
             return;
         }
+        // A single app opens in the Auto-open mode (Keys until the user picks
+        // another). Full Desktop leaves the last panel mode alone. A codec
+        // fallback is the same stream, so it keeps the mode already armed.
+        if (!codecOverride) armLaunchForApp(app, localStorage);
         // A stream is no time to be making a link's icon: the banner goes, and
         // the page is put back as it was, without a reload.
         closeAppLinkShortcut({ reload: false });
@@ -4636,6 +4641,9 @@ export const MoonlightApp = {
         sv.onClientScreenChanged = (device) => this._onClientScreenChanged(device);
         sv.onDuoLayoutChanged = () => this._onClientScreenChanged(devicePixelSize());
         sv.onDuoQualityChange = (patch) => this._applyDuoQuality(patch);
+        sv.duoAppsList = () => this._duoAppsList();
+        sv.onDuoSwitchApp = (id) => this._duoSwitchApp(id);
+        sv.onDuoQuitApp = () => this._duoQuitApp();
         // onLive: the first picture on screen — the rung it came by works.
         sv.onLive = () => this._noteRungCarried();
         sv.autoCeilingIdle = () => !!(this._standbyView || this._relaunching);
@@ -6442,6 +6450,23 @@ export const MoonlightApp = {
             return;
         }
 
+        // Switch to another host app without returning to the launcher.
+        const switching = this._duoSwitchTo;
+        this._duoSwitchTo = null;
+        if (switching && switching.host && switching.app) {
+            this._fallbackAttemptCount = 0;
+            iosAudioUnlock.release();
+            this._showRelaunchLoader();
+            if (history.state && history.state.view === this._GUARD_PREFIX + 'streaming') {
+                history.back();
+            }
+            this.transition('host_list');
+            this.launchApp(switching.host, switching.app);
+            return;
+        }
+
+        clearLaunchMode();
+
         // Reset fallback counter on successful non-fallback quit
         this._fallbackAttemptCount = 0;
 
@@ -6461,6 +6486,34 @@ export const MoonlightApp = {
             this._renderMainView();
             history.replaceState({ view: 'hosts' }, '', '/');
         }
+    },
+
+    _duoAppsList() {
+        const host = this._lastStreamHost;
+        const app = this._lastStreamApp;
+        const entry =
+            host && this.hostListView && this.hostListView.appsByHost
+                ? this.hostListView.appsByHost[host.uuid]
+                : null;
+        const apps = (entry && entry.apps) || (app ? [app] : []);
+        return {
+            apps,
+            currentId: app ? app.id : 0,
+            runningId: host && host.currentGameId ? host.currentGameId : app ? app.id : 0,
+        };
+    },
+
+    _duoSwitchApp(appId) {
+        const list = this._duoAppsList();
+        const app = (list.apps || []).find((a) => a.id === appId);
+        if (!app || !this._lastStreamHost || !this.streamView) return;
+        if (app.id === list.currentId) return;
+        this._duoSwitchTo = { host: this._lastStreamHost, app };
+        this.streamView.quit({ quitApp: true, silent: true });
+    },
+
+    _duoQuitApp() {
+        if (this.streamView) this.streamView.quit({ quitApp: true });
     },
 
     /**

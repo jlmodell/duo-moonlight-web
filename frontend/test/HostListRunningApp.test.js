@@ -66,7 +66,7 @@ describe('the running app card', () => {
 
         const running = cardOf(2);
         expect(running.classList.contains('app-card--running')).toBe(true);
-        expect(running.querySelector('.app-card-badge')).not.toBeNull();
+        expect(running.querySelector('.app-card-hint--run')).not.toBeNull();
         expect(running.querySelector('.app-card-quit')).not.toBeNull();
         // Reads as a resume, not a launch (i18n keys: no locale is loaded here).
         expect(running.getAttribute('aria-label')).toBe('apps.resumeAria');

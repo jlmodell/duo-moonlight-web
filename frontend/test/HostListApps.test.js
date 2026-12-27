@@ -70,7 +70,7 @@ describe('HostListView app grid', () => {
         mount();
 
         // Same tick as the render — nothing awaited.
-        expect(names(container)).toEqual(['Desktop', 'Steam']);
+        expect(names(container)).toEqual(['apps.fullDesktop', 'Steam']);
         expect(grid(container).querySelector('.host-apps-loading')).toBeNull();
     });
 
@@ -105,10 +105,10 @@ describe('HostListView app grid', () => {
         );
 
         mount();
-        expect(names(container)).toEqual(['Desktop']);
+        expect(names(container)).toEqual(['apps.fullDesktop']);
         await settle();
 
-        expect(names(container)).toEqual(['Cyberpunk 2077', 'Desktop']);
+        expect(names(container)).toEqual(['apps.fullDesktop', 'Cyberpunk 2077']);
     });
 
     it('keeps a remembered grid up when the host is momentarily unreachable', async () => {
@@ -119,7 +119,7 @@ describe('HostListView app grid', () => {
         mount();
         await settle();
 
-        expect(names(container)).toEqual(['Desktop']);
+        expect(names(container)).toEqual(['apps.fullDesktop']);
         expect(grid(container).querySelector('.host-apps-error')).toBeNull();
         err.mockRestore();
     });
@@ -223,7 +223,7 @@ describe('HostListView app grid', () => {
         expect(grid(container).querySelector('.host-apps-loading')).not.toBeNull();
         await settle();
 
-        expect(names(container)).toEqual(['Desktop']);
+        expect(names(container)).toEqual(['apps.fullDesktop']);
     });
 
     it('remembers what the host answered, for the next visit', async () => {
@@ -445,7 +445,7 @@ describe('HostListView app grid', () => {
             const gone = await view.confirmAppExists(view.hosts[0], { id: 2, name: 'Uninstalled' });
 
             expect(gone).toBe(false);
-            expect(names(container)).toEqual(['Desktop']);
+            expect(names(container)).toEqual(['apps.fullDesktop']);
         });
 
         it('is not blamed when the host simply could not answer', async () => {

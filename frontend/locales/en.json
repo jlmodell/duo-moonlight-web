@@ -356,6 +356,12 @@
             "scanning": "SCANNING"
         },
         "running": "Running",
+        "fullDesktop": "Full Desktop",
+        "fullDesktopHint": "Stream the whole Windows desktop",
+        "singleApps": "Single apps",
+        "appWindow": "App window",
+        "runningResume": "Running · tap to resume",
+        "autoOpen": "Auto-open in:",
         "quit": "Quit",
         "quitAria": "Quit {{name}} on the host",
         "resumeAria": "Resume {{name}}",
@@ -1496,6 +1502,10 @@
         "touchEnabled": "Touch enabled",
         "touchEnabledHint": "Tap or drag on the stream",
         "streamTouch": "Stream touch",
-        "controller": "Controller"
+        "controller": "Controller",
+        "apps": "Apps",
+        "appsTitle": "Apps",
+        "appsCurrent": "On screen now",
+        "appsQuit": "Quit current app"
     }
 }

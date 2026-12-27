@@ -356,6 +356,12 @@
             "scanning": "SCANNING"
         },
         "running": "En cours",
+        "fullDesktop": "Bureau complet",
+        "fullDesktopHint": "Diffuser tout le bureau Windows",
+        "singleApps": "Applications",
+        "appWindow": "Fenêtre",
+        "runningResume": "En cours · toucher pour reprendre",
+        "autoOpen": "Ouvrir dans :",
         "quit": "Quitter",
         "quitAria": "Quitter {{name}} sur l'hôte",
         "resumeAria": "Reprendre {{name}}",
@@ -1496,6 +1502,10 @@
         "touchEnabled": "Toucher activé",
         "touchEnabledHint": "Touchez ou glissez sur le flux",
         "streamTouch": "Toucher le flux",
-        "controller": "Manette"
+        "controller": "Manette",
+        "apps": "Apps",
+        "appsTitle": "Applications",
+        "appsCurrent": "À l'écran",
+        "appsQuit": "Quitter l'application"
     }
 }

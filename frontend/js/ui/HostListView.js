@@ -56,6 +56,12 @@ import * as RemoteNav from './RemoteNav.js';
 import { confirmAction } from './ConfirmDialog.js';
 import { pickAppForShortcut } from './AppShortcutSheet.js';
 import { hostUpdate, canSelfUpdate } from './HostUpdate.js';
+import {
+    isDesktopApp,
+    readSingleAppMode,
+    splitLauncherApps,
+    writeSingleAppMode,
+} from './duo/singleApp.js';
 
 /**
  * Where the empty host list sends someone who has nothing to stream from yet.
@@ -410,6 +416,22 @@ export class HostListView {
                         console.error('[MW] Remove host failed:', err);
                         this.refresh();
                     });
+                return;
+            }
+
+            // Auto-open mode for the next single-app launch. Not a launch.
+            const modeBtn = e.target.closest('.launcher-mode');
+            if (modeBtn) {
+                const mode = modeBtn.dataset.mode;
+                writeSingleAppMode(localStorage, mode);
+                const row = modeBtn.parentElement;
+                if (row) {
+                    row.querySelectorAll('.launcher-mode').forEach((btn) => {
+                        const on = btn.dataset.mode === mode;
+                        btn.classList.toggle('is-on', on);
+                        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+                    });
+                }
                 return;
             }
 
@@ -1593,8 +1615,48 @@ export class HostListView {
         const devices = apps.map((a) => a.device).filter(Boolean);
         const host = this.hosts.find((h) => h.uuid === uuid);
         const runningId = host && host.resumableApps ? host.currentGameId : 0;
-        cont.innerHTML = `<div class="apps-grid">${apps.map((a) => this.renderApp(a, devices, runningId)).join('')}</div>`;
+        const launcher = this._usesLauncher(apps);
+        const card = cont.closest('.host-card');
+        if (card) card.classList.toggle('host-card--launcher', launcher);
+        cont.innerHTML = launcher
+            ? this.renderLauncher(apps, runningId)
+            : `<div class="apps-grid">${apps.map((a) => this.renderApp(a, devices, runningId)).join('')}</div>`;
         this._wireBoxArt(cont, uuid);
+    }
+
+    /** GameStream / Rubylight lists: named apps, not a native host's displays. */
+    _usesLauncher(apps) {
+        return apps.length > 0 && apps.every((app) => !app.device);
+    }
+
+    renderLauncher(apps, runningId) {
+        const { desktop, singles } = splitLauncherApps(apps);
+        const mode = readSingleAppMode(localStorage);
+        const modes = ['keys', 'touch', 'pad']
+            .map((id) => {
+                const on = id === mode;
+                return `<button type="button" class="launcher-mode${on ? ' is-on' : ''}" data-mode="${id}"
+                        aria-pressed="${on ? 'true' : 'false'}">${this.esc(t('duo.' + id))}</button>`;
+            })
+            .join('');
+        const desktopHtml = desktop ? this.renderApp(desktop, [], runningId, 'desktop') : '';
+        const gridApps = desktop ? singles : apps;
+        const grid = gridApps.length
+            ? `<div class="launcher-section">
+                    <div class="launcher-kicker">${this.esc(t('apps.singleApps'))}</div>
+                    <div class="apps-grid launcher-grid">${gridApps
+                        .map((a) => this.renderApp(a, [], runningId, 'single'))
+                        .join('')}</div>
+               </div>`
+            : '';
+        return `<div class="app-launcher">
+            ${desktopHtml}
+            ${grid}
+            <div class="launcher-auto">
+                <span class="launcher-auto-label">${this.esc(t('apps.autoOpen'))}</span>
+                <div class="launcher-modes" role="group" aria-label="${this.esc(t('apps.autoOpen'))}">${modes}</div>
+            </div>
+        </div>`;
     }
 
     /**
@@ -1678,7 +1740,7 @@ export class HostListView {
         });
     }
 
-    renderApp(app, devices = [], runningId = 0) {
+    renderApp(app, devices = [], runningId = 0, kind = '') {
         // The whole card is the launch action. role/tabindex keep it
         // keyboard-accessible (Enter/Space handled by the keydown delegate).
         //
@@ -1699,22 +1761,47 @@ export class HostListView {
         const running = runningId > 0 && app.id === runningId;
         // A display a stream turned off (issue #39): drawn dark, opens nothing.
         const off = app.isOff;
+        const desktop = kind === 'desktop' || (kind === '' && isDesktopApp(app));
+        const title = desktop && kind === 'desktop' ? t('apps.fullDesktop') : app.displayName;
         const aria = off
             ? t('apps.displayOffAria', { name: app.displayName })
             : running
-              ? t('apps.resumeAria', { name: app.displayName })
-              : t('apps.launchAria', { name: app.displayName });
+              ? t('apps.resumeAria', { name: title })
+              : t('apps.launchAria', { name: title });
         const state = off ? ' app-card--off' : running ? ' app-card--running' : '';
+        const kindClass =
+            kind === 'desktop'
+                ? ' app-card--desktop'
+                : kind === 'single'
+                  ? ' app-card--single'
+                  : '';
+        const badge =
+            running && !off && kind !== 'single'
+                ? `<span class="app-card-badge">${this.esc(t('apps.running'))}</span>`
+                : '';
+        const hint =
+            kind === 'desktop'
+                ? `<div class="app-card-hint">${this.esc(
+                      running ? t('apps.runningResume') : t('apps.fullDesktopHint'),
+                  )}</div>`
+                : kind === 'single' && running
+                  ? `<div class="app-card-hint app-card-hint--run"><span class="app-card-run-dot"></span>${this.esc(t('apps.runningResume'))}</div>`
+                  : '';
         return `
-            <div class="app-card${state}" data-app-id="${app.id}"
+            <div class="app-card${state}${kindClass}" data-app-id="${app.id}"
                  role="button" tabindex="0"${off ? ' aria-disabled="true"' : ''}
                  aria-label="${this.esc(aria)}">
                 <div class="app-card-image${drawsMachine ? ' app-card-image--host' : ''}">
                     ${image}
-                    ${running && !off ? `<span class="app-card-badge">${this.esc(t('apps.running'))}</span>` : ''}
+                    ${badge}
                     ${off ? `<span class="app-card-off-note">${this.esc(t('apps.displayOff'))}</span>` : ''}
                 </div>
-                <div class="app-card-name">${this.esc(app.displayName)}</div>
+                <div class="app-card-copy">
+                    <div class="app-card-name">${this.esc(title)}</div>
+                    ${hint}
+                </div>
+                ${kind === 'single' ? `<span class="app-card-window">${this.esc(t('apps.appWindow'))}</span>` : ''}
+                ${kind === 'desktop' ? '<span class="app-card-chevron" aria-hidden="true">›</span>' : ''}
                 ${drawsMachine ? this._gpuLine(app, devices) : ''}
                 ${
                     running

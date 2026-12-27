@@ -356,6 +356,12 @@
             "scanning": "TARANIYOR"
         },
         "running": "Çalışıyor",
+        "fullDesktop": "Tam masaüstü",
+        "fullDesktopHint": "Windows masaüstünün tamamını yayınla",
+        "singleApps": "Tek uygulamalar",
+        "appWindow": "Uygulama penceresi",
+        "runningResume": "Çalışıyor · devam için dokunun",
+        "autoOpen": "Şunda aç:",
         "quit": "Çık",
         "quitAria": "Ana bilgisayarda {{name}} uygulamasından çık",
         "resumeAria": "{{name}} uygulamasına devam et",
@@ -1496,6 +1502,10 @@
         "touchEnabled": "Dokunma açık",
         "touchEnabledHint": "Akışta dokunun veya sürükleyin",
         "streamTouch": "Akış dokunuşu",
-        "controller": "Kumanda"
+        "controller": "Kumanda",
+        "apps": "Uygulamalar",
+        "appsTitle": "Uygulamalar",
+        "appsCurrent": "Şu an ekranda",
+        "appsQuit": "Geçerli uygulamadan çık"
     }
 }
