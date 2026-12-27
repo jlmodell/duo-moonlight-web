@@ -82,6 +82,10 @@ export class DuoSheet {
         this._el = null;
     }
 
+    get open() {
+        return this._open;
+    }
+
     toggle() {
         this._setOpen(!this._open);
     }

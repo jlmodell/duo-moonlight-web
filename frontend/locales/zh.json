@@ -356,6 +356,12 @@
             "scanning": "SCANNING"
         },
         "running": "运行中",
+        "fullDesktop": "完整桌面",
+        "fullDesktopHint": "串流整个 Windows 桌面",
+        "singleApps": "单个应用",
+        "appWindow": "应用窗口",
+        "runningResume": "运行中 · 点按继续",
+        "autoOpen": "打开方式：",
         "quit": "退出",
         "quitAria": "在主机上退出 {{name}}",
         "resumeAria": "继续 {{name}}",
@@ -1496,6 +1502,10 @@
         "touchEnabled": "触控已开启",
         "touchEnabledHint": "在画面上点按或拖动",
         "streamTouch": "画面触控",
-        "controller": "手柄"
+        "controller": "手柄",
+        "apps": "应用",
+        "appsTitle": "应用",
+        "appsCurrent": "当前画面",
+        "appsQuit": "退出当前应用"
     }
 }

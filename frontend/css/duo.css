@@ -1218,9 +1218,18 @@
     }
 
     .duo-stream-touch {
-        gap: 4px;
-        padding: 0 4px;
+        gap: 0;
+        padding: 0 6px;
         font-size: 10px;
+    }
+
+    .duo-stream-touch span:last-child {
+        display: none;
+    }
+
+    .duo-apps-btn {
+        padding: 0 8px;
+        font-size: 11px;
     }
 
     .duo-stream-ctrls {
@@ -1234,6 +1243,112 @@
         padding: 0 6px;
         font-size: 12px;
     }
+}
+
+.duo-apps-btn {
+    appearance: none;
+    flex: 0 0 auto;
+    height: 36px;
+    margin: 0;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 154, 60, 0.9);
+    background: rgba(18, 12, 8, 0.82);
+    color: #fff;
+    font: 650 12px/1 inherit;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.duo-apps-sheet {
+    position: absolute;
+    inset: 0;
+    z-index: 360;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 16px 12px calc(16px + env(safe-area-inset-bottom, 0px));
+    background: rgba(4, 6, 8, 0.62);
+    box-sizing: border-box;
+}
+.duo-apps-sheet[hidden] {
+    display: none;
+}
+.duo-apps-card {
+    display: flex;
+    flex-direction: column;
+    width: min(520px, 100%);
+    max-height: min(78%, 640px);
+    overflow: hidden;
+    padding: 14px;
+    border-radius: 16px;
+    border: 1px solid rgba(255, 154, 60, 0.35);
+    background: #10161c;
+    color: #f4f7f8;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+.duo-apps-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+.duo-apps-close,
+.duo-apps-quit {
+    appearance: none;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: #161e28;
+    color: #f4f7f8;
+    font: 650 13px/1 inherit;
+    cursor: pointer;
+}
+.duo-apps-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    overflow: auto;
+}
+.duo-apps-row {
+    appearance: none;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #161e28;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.duo-apps-row.is-current {
+    border-color: rgba(255, 154, 60, 0.9);
+}
+.duo-apps-row.is-running .duo-apps-meta {
+    color: #7ddea0;
+}
+.duo-apps-name {
+    font-weight: 700;
+    font-size: 15px;
+}
+.duo-apps-meta {
+    font-size: 12px;
+    color: #8ea7b4;
+}
+.duo-apps-quit {
+    flex: 0 0 auto;
+    width: 100%;
+    margin-top: 12px;
+    border-color: rgba(255, 106, 31, 0.7);
+    color: #ffb089;
 }
 
 .duo-stream-touch-dot {

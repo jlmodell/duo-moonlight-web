@@ -26,6 +26,7 @@ import { createPictureZoom, panToFollow } from './duoZoom.js';
 import { dockStreamControls, undockStreamControls } from './duoHeaderDock.js';
 import { createHitDebug } from './duoHitDebug.js';
 import { readHitDebug, writeHitDebug } from './duoSettings.js';
+import { armLaunchMode, peekLaunchMode } from './singleApp.js';
 
 /**
  * @param {import('../StreamView.js').StreamView} view
@@ -179,7 +180,7 @@ export class DuoController {
         if (this._panel) return;
         const root = this.view._rootEl;
         this._panel = new DuoPanel(root, {
-            mode: readDuoMode(storage()),
+            mode: peekLaunchMode() || readDuoMode(storage()),
             sendKey: (msg) => {
                 if (typeof this.view._sendKeyEvent === 'function') this.view._sendKeyEvent(msg);
             },
@@ -206,6 +207,9 @@ export class DuoController {
             },
             onMode: (mode) => {
                 writeDuoMode(storage(), mode);
+                // A single-app launch opened in its own mode. If the user
+                // switches panels, a codec relaunch of this stream keeps that.
+                if (peekLaunchMode()) armLaunchMode(mode);
                 if (mode !== 'pad') this._detachPad();
                 // The picture box changes with the mode. Drop the cached rect
                 // so the next tap maps into the pane that is on screen.
@@ -222,6 +226,18 @@ export class DuoController {
             onHitDebug: (on) => {
                 writeHitDebug(storage(), on);
                 if (this._hit) this._hit.setEnabled(on);
+            },
+            apps: () =>
+                this.view && typeof this.view.duoAppsList === 'function'
+                    ? this.view.duoAppsList()
+                    : null,
+            onSwitchApp: (id) => {
+                if (this.view && typeof this.view.onDuoSwitchApp === 'function')
+                    this.view.onDuoSwitchApp(id);
+            },
+            onQuitApp: () => {
+                if (this.view && typeof this.view.onDuoQuitApp === 'function')
+                    this.view.onDuoQuitApp();
             },
         });
         this._panel.mount();

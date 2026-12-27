@@ -63,7 +63,7 @@ describe('app card launch feedback', () => {
         const el = launch();
         expect(el.classList.contains('app-card--launching')).toBe(true);
         expect(el.getAttribute('aria-busy')).toBe('true');
-        expect(name()).not.toBe('Desktop');
+        expect(name()).not.toBe('apps.fullDesktop');
     });
 
     describe('when the launch never started', () => {
@@ -74,7 +74,7 @@ describe('app card launch feedback', () => {
             expect(el.classList.contains('app-card--launching')).toBe(false);
             expect(el.classList.contains('app-card--launch-failed')).toBe(true);
             expect(el.hasAttribute('aria-busy')).toBe(false);
-            expect(name()).toBe('Desktop');
+            expect(name()).toBe('apps.fullDesktop');
         });
 
         it('drops the focus the click left behind — the ring is the same yellow as "busy"', () => {
@@ -118,7 +118,7 @@ describe('app card launch feedback', () => {
 
             expect(el.classList.contains('app-card--launching')).toBe(false);
             expect(el.classList.contains('app-card--launch-failed')).toBe(false);
-            expect(name()).toBe('Desktop');
+            expect(name()).toBe('apps.fullDesktop');
         });
 
         it('still refuses the focus', () => {

@@ -562,6 +562,172 @@
     }
 }
 
+/* ── Single-app launcher (Duo fork) ─────────────────────────────────────
+   GameStream / Rubylight lists: Full Desktop on top, the other apps in a
+   two-column grid, and the mode the next single app opens in. */
+.host-card--launcher {
+    width: 100%;
+    flex: 1 1 100%;
+    background: #0c1014;
+    border: 1px solid rgba(255, 154, 60, 0.28);
+    border-radius: 18px;
+}
+.host-card--launcher .host-name {
+    font-size: 1.15rem;
+}
+.app-launcher {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+}
+.launcher-kicker,
+.launcher-auto-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #8ea7b4;
+}
+.launcher-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+.app-card--desktop,
+.app-card--single {
+    flex-direction: row;
+    align-items: center;
+    text-align: left;
+    gap: 12px;
+    width: auto;
+    padding: 12px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #141a20;
+    box-shadow: none;
+    filter: none;
+    transform: none;
+}
+.app-card--desktop {
+    border-color: rgba(255, 154, 60, 0.85);
+    background: linear-gradient(180deg, rgba(255, 154, 60, 0.12), rgba(20, 16, 12, 0.9));
+}
+.app-card--desktop:hover,
+.app-card--single:hover,
+.app-card--desktop:active,
+.app-card--single:active {
+    transform: none;
+    filter: none;
+    box-shadow: none;
+}
+.app-card--desktop .app-card-image,
+.app-card--single .app-card-image {
+    width: 48px;
+    height: 48px;
+    flex: 0 0 48px;
+    aspect-ratio: auto;
+    margin: 0;
+    border-radius: 10px;
+}
+.app-card--desktop .app-card-image .app-icon,
+.app-card--single .app-card-image .app-icon {
+    gap: 0;
+}
+.app-card--desktop .app-icon-sprite,
+.app-card--single .app-icon-sprite {
+    width: 70%;
+}
+.app-card--desktop .app-icon-label,
+.app-card--single .app-icon-label {
+    display: none;
+}
+.app-card-copy {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.app-card--desktop .app-card-name,
+.app-card--single .app-card-name {
+    font-size: 15px;
+    font-weight: 700;
+    color: #f4f7f8;
+}
+.app-card-hint {
+    margin-top: 2px;
+    font-size: 12px;
+    color: #8ea7b4;
+}
+.app-card-hint--run {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #7ddea0;
+}
+.app-card-run-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #3ddc84;
+    box-shadow: 0 0 0 3px rgba(61, 220, 132, 0.18);
+}
+.app-card-chevron {
+    flex: 0 0 auto;
+    color: #ff9a3c;
+    font-size: 28px;
+    line-height: 1;
+}
+.app-card-window {
+    flex: 0 0 auto;
+    align-self: flex-start;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #c5d0d6;
+    font-size: 10px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    background: rgba(8, 12, 16, 0.72);
+    pointer-events: none;
+}
+.app-card--single {
+    position: relative;
+    align-items: center;
+    min-height: 72px;
+}
+.app-card--single .app-card-quit {
+    flex: 0 0 auto;
+    margin: 0;
+}
+.launcher-auto {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 4px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.launcher-modes {
+    display: flex;
+    gap: 6px;
+}
+.launcher-mode {
+    appearance: none;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: #161e28;
+    color: #c5d0d6;
+    font: 650 12px/1 inherit;
+    cursor: pointer;
+}
+.launcher-mode.is-on {
+    color: #1a1006;
+    background: #ff9a3c;
+    border-color: #ff9a3c;
+}
+
 @media (max-width: 600px) {
     .apps-grid {
         grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));

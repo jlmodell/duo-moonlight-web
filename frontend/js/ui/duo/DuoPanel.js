@@ -13,6 +13,7 @@
 import { t } from '../../i18n/i18n.js';
 import { TouchPadState } from '../../stream/TouchPadState.js';
 import { DuoSheet } from './DuoSheet.js';
+import { DuoAppsSheet } from './DuoAppsSheet.js';
 import { DUO_MODES } from './duoLayout.js';
 import { DuoKeyboard } from './DuoKeyboard.js';
 import { DuoPadView } from './DuoPad.js';
@@ -56,6 +57,7 @@ export class DuoPanel {
         this._gain = track.gain;
         this._accel = track.accel;
         this._sheet = null;
+        this._apps = null;
     }
 
     get mode() {
@@ -94,6 +96,17 @@ export class DuoPanel {
         const chipText = document.createElement('span');
         chipText.textContent = t('duo.streamTouch');
         chip.append(dot, chipText);
+        const appsBtn = document.createElement('button');
+        appsBtn.type = 'button';
+        appsBtn.className = 'duo-apps-btn';
+        appsBtn.textContent = t('duo.apps');
+        appsBtn.setAttribute('aria-label', t('duo.appsTitle'));
+        appsBtn.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (this._sheet && this._sheet.open) this._sheet.close();
+            if (this._apps) this._apps.toggle();
+        });
         const gear = document.createElement('button');
         gear.type = 'button';
         gear.className = 'duo-mode-gear';
@@ -102,11 +115,12 @@ export class DuoPanel {
         gear.addEventListener('pointerdown', (e) => {
             e.preventDefault();
             e.stopPropagation();
+            if (this._apps && this._apps.open) this._apps.close();
             if (this._sheet) this._sheet.toggle();
         });
         const slot = document.createElement('div');
         slot.className = 'duo-stream-ctrls';
-        bar.append(tabs, chip, slot, gear);
+        bar.append(tabs, chip, appsBtn, slot, gear);
         this.controlSlot = slot;
         const body = document.createElement('div');
         body.className = 'duo-body';
@@ -143,12 +157,25 @@ export class DuoPanel {
             },
         });
         this._sheet.mount();
+        this._apps = new DuoAppsSheet(this._parent, {
+            list: () => (this._sink.apps ? this._sink.apps() : null),
+            onSwitch: (id) => {
+                if (this._sink.onSwitchApp) this._sink.onSwitchApp(id);
+            },
+            onQuit: () => {
+                if (this._sink.onQuitApp) this._sink.onQuitApp();
+            },
+            onShow: (open) => this._quiet(open),
+        });
+        this._apps.mount();
         this._show(this._mode);
     }
 
     destroy() {
         if (this._sheet) this._sheet.destroy();
         this._sheet = null;
+        if (this._apps) this._apps.destroy();
+        this._apps = null;
         this._clearBody();
         this._unbindPicture();
         this._clearStreamHold();
