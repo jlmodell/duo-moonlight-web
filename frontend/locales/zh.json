@@ -1492,6 +1492,7 @@
         "editOpacity": "不透明度",
         "haptic": "按键振动",
         "keyClick": "按键音",
+        "keyClickHint": "每次按键一声轻响。默认关闭",
         "swipe": "滑行",
         "track": "触控板",
         "lowQuality": "低画质",
@@ -1506,6 +1507,16 @@
         "apps": "应用",
         "appsTitle": "应用",
         "appsCurrent": "当前画面",
-        "appsQuit": "退出当前应用"
+        "appsQuit": "退出当前应用",
+        "kbSettings": "键盘设置",
+        "swapEscCaps": "交换 Esc ↔ Caps Lock（Vim）",
+        "swapEscCapsHint": "Esc 移到基准行，方便 Vim",
+        "nextLetterBias": "下一字母触控偏向",
+        "nextLetterBiasHint": "在按键边缘轻微偏向更可能的下一个字母",
+        "abcKeyboard": "ABC · 键盘",
+        "motionHint": "移动模式 · 点按 ABC 返回",
+        "motionLeft": "左",
+        "motionRight": "右",
+        "comboClear": "清除修饰键"
     }
 }

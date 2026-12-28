@@ -20,6 +20,8 @@ export const HAPTIC_KEY = 'mw_duo_key_haptic';
 export const CLICK_KEY = 'mw_duo_key_click';
 export const SWIPE_KEY = 'mw_duo_swipe';
 export const HIT_DEBUG_KEY = 'mw_duo_hit_debug';
+export const SWAP_ESC_CAPS_KEY = 'mw_duo_swap_esc_caps';
+export const NEXT_LETTER_KEY = 'mw_duo_next_letter';
 
 /**
  * One swipe across a ~393px pad is about two-thirds of a 1080p screen and
@@ -149,7 +151,17 @@ export function readTypingSettings(storage) {
     } catch (e) {
         /* private mode */
     }
-    return { haptic, click, swipe };
+    let swapEscCaps = false;
+    let nextLetter = true;
+    try {
+        if (storage) {
+            swapEscCaps = storage.getItem(SWAP_ESC_CAPS_KEY) === '1';
+            if (storage.getItem(NEXT_LETTER_KEY) === '0') nextLetter = false;
+        }
+    } catch (e) {
+        /* private mode */
+    }
+    return { haptic, click, swipe, swapEscCaps, nextLetter };
 }
 
 /** The gear's tap probe. Off unless the user turned it on. @param {Storage|null} [storage] */
@@ -171,13 +183,17 @@ export function writeHitDebug(storage, on) {
     }
 }
 
-/** @param {Storage|null} [storage] @param {{haptic: boolean, click: boolean, swipe: boolean}} next */
+/** @param {Storage|null} [storage] @param {{haptic: boolean, click: boolean, swipe: boolean, swapEscCaps?: boolean, nextLetter?: boolean}} next */
 export function writeTypingSettings(storage, next) {
     if (!storage || !next) return;
     try {
         storage.setItem(HAPTIC_KEY, next.haptic ? '1' : '0');
         storage.setItem(CLICK_KEY, next.click ? '1' : '0');
         storage.setItem(SWIPE_KEY, next.swipe ? '1' : '0');
+        if (typeof next.swapEscCaps === 'boolean')
+            storage.setItem(SWAP_ESC_CAPS_KEY, next.swapEscCaps ? '1' : '0');
+        if (typeof next.nextLetter === 'boolean')
+            storage.setItem(NEXT_LETTER_KEY, next.nextLetter ? '1' : '0');
     } catch (e) {
         /* private mode */
     }

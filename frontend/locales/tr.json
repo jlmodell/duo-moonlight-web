@@ -1492,6 +1492,7 @@
         "editOpacity": "Saydamlık",
         "haptic": "Tuş titremesi",
         "keyClick": "Tuş sesi",
+        "keyClickHint": "Her tuşta kısa bir tık. Siz açana kadar kapalı",
         "swipe": "Kaydır",
         "track": "Trackpad",
         "lowQuality": "Düşük kalite",
@@ -1506,6 +1507,16 @@
         "apps": "Uygulamalar",
         "appsTitle": "Uygulamalar",
         "appsCurrent": "Şu an ekranda",
-        "appsQuit": "Geçerli uygulamadan çık"
+        "appsQuit": "Geçerli uygulamadan çık",
+        "kbSettings": "Klavye Ayarları",
+        "swapEscCaps": "Esc ↔ Caps Lock değiştir (Vim)",
+        "swapEscCapsHint": "Vim için Esc ana satıra geçer",
+        "nextLetterBias": "Sonraki harf dokunma eğilimi",
+        "nextLetterBiasHint": "Tuş kenarlarında olası sonraki harfleri hafifçe yeğler",
+        "abcKeyboard": "ABC · Klavye",
+        "motionHint": "Hareket modu · dönmek için ABC'ye dokunun",
+        "motionLeft": "Sol",
+        "motionRight": "Sağ",
+        "comboClear": "Değiştiricileri temizle"
     }
 }

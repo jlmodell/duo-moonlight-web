@@ -1492,6 +1492,7 @@
         "editOpacity": "Opacité",
         "haptic": "Retour haptique",
         "keyClick": "Clic des touches",
+        "keyClickHint": "Un tic bref à chaque touche. Désactivé tant que vous ne l'activez pas",
         "swipe": "Glisser",
         "track": "Trackpad",
         "lowQuality": "Qualité réduite",
@@ -1506,6 +1507,16 @@
         "apps": "Apps",
         "appsTitle": "Applications",
         "appsCurrent": "À l'écran",
-        "appsQuit": "Quitter l'application"
+        "appsQuit": "Quitter l'application",
+        "kbSettings": "Réglages du clavier",
+        "swapEscCaps": "Échanger Échap ↔ Verr. Maj (Vim)",
+        "swapEscCapsHint": "Échap passe sur la rangée de repos pour Vim",
+        "nextLetterBias": "Biais de la lettre suivante",
+        "nextLetterBiasHint": "Favorise légèrement les lettres probables près des bords",
+        "abcKeyboard": "ABC · Clavier",
+        "motionHint": "Mode mouvement · touchez ABC pour revenir",
+        "motionLeft": "Gauche",
+        "motionRight": "Droite",
+        "comboClear": "Effacer les modificateurs"
     }
 }

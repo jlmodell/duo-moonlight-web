@@ -393,7 +393,9 @@ export class DuoPanel {
         if (!this._abs) return;
         const target = e.target;
         const blocked =
-            target && target.closest && target.closest('.duo-panel, .stream-header, button');
+            target &&
+            target.closest &&
+            target.closest('.duo-panel, .stream-header, .duo-combo-hud, .duo-kb-settings, button');
         if (blocked) return;
         e.stopPropagation();
         let actions = [];

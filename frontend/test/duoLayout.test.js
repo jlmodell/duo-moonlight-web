@@ -404,15 +404,28 @@ describe('laptop keyboard', () => {
     it('has a number row, modifiers, arrows and an Fn layer of F-keys', () => {
         const codes = keyboardKeyCodes();
         for (const vk of [
-            0x1b, 0x09, 0x0d, 0x08, 0x20, 0x10, 0x11, 0x5b, 0x12, 0x25, 0x26, 0x27, 0x28,
+            0x1b, 0x09, 0x0d, 0x08, 0x20, 0x10, 0x11, 0x5b, 0x12, 0x14, 0x25, 0x26, 0x27, 0x28,
         ]) {
             expect(codes.has(vk)).toBe(true);
         }
         for (let n = 1; n <= 12; n++) expect(codes.has(0x6f + n)).toBe(true);
-        const number = keyboardRows(false).find((r) => r.id === 'number');
+        const rows = keyboardRows(false);
+        expect(rows.map((r) => r.id)).toEqual([
+            'fnrow',
+            'number',
+            'qwerty',
+            'home',
+            'shift',
+            'mods',
+        ]);
+        const number = rows.find((r) => r.id === 'number');
         expect(number.keys.map((k) => k.label)).toContain('1');
-        const fn = keyboardRows(true).find((r) => r.id === 'number');
-        expect(fn.keys.map((k) => k.label)).toContain('F12');
+        expect(rows.find((r) => r.id === 'fnrow').keys.map((k) => k.label)).toContain('F12');
+        const arrows = keyboardRows(false)
+            .flatMap((r) => r.keys)
+            .filter((k) => k.fnLabel)
+            .map((k) => k.fnLabel);
+        expect(arrows).toEqual(['PgUp', 'Home', 'PgDn', 'End']);
         expect(stepModifier('off', 'down').state).toBe('held');
         expect(stepModifier('held', 'up', { quick: true }).state).toBe('latched');
         expect(stepModifier('latched', 'down', { doubleTap: true }).state).toBe('locked');
@@ -448,55 +461,30 @@ describe('laptop keyboard', () => {
         host.remove();
     });
 
-    it('types a short tap and tracks a drag without typing it', () => {
+    it('types a short tap and waits until the finger lifts', () => {
         const sent = [];
-        const gestures = [];
         const host = document.createElement('div');
         document.body.appendChild(host);
-        const kb = new DuoKeyboard(
-            host,
-            (msg) => sent.push(msg),
-            (actions) => gestures.push(...actions),
-        );
+        const kb = new DuoKeyboard(host, (msg) => sent.push(msg));
         kb.mount();
+        expect(host.querySelector('.duo-echo')).toBeNull();
         const a = host.querySelector('[data-char="a"]');
+        expect(a.querySelector('.duo-key-face').textContent).toBe('a');
         const ptr = (type, id, x, y) => {
             const ev = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y });
             Object.defineProperty(ev, 'pointerId', { value: id });
             return ev;
         };
         a.dispatchEvent(ptr('pointerdown', 1, 10, 10));
+        expect(sent.some((m) => m.type === 'keydown' && m.keyCode === 0x41)).toBe(false);
         a.dispatchEvent(ptr('pointerup', 1, 12, 11));
         expect(sent.some((m) => m.type === 'keydown' && m.keyCode === 0x41)).toBe(true);
-        expect(gestures).toEqual([]);
         sent.length = 0;
         a.dispatchEvent(ptr('pointerdown', 2, 10, 10));
         a.dispatchEvent(ptr('pointermove', 2, 40, 10));
         expect(sent).toEqual([]);
-        expect(gestures).toEqual([]);
-        expect(host.querySelector('.duo-kb').classList.contains('is-tracking')).toBe(false);
         kb.destroy();
         host.remove();
-
-        const store = memory();
-        store.setItem('mw_duo_swipe', '0');
-        const host2 = document.createElement('div');
-        document.body.appendChild(host2);
-        const tracked = [];
-        const kb2 = new DuoKeyboard(
-            host2,
-            () => {},
-            (actions) => tracked.push(...actions),
-            { storage: store },
-        );
-        kb2.mount();
-        const b = host2.querySelector('[data-char="a"]');
-        b.dispatchEvent(ptr('pointerdown', 3, 10, 10));
-        b.dispatchEvent(ptr('pointermove', 3, 40, 10));
-        expect(tracked.some((action) => action.type === 'move')).toBe(true);
-        expect(host2.querySelector('.duo-kb').classList.contains('is-tracking')).toBe(true);
-        kb2.destroy();
-        host2.remove();
     });
 });
 
