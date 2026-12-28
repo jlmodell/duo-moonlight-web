@@ -52,6 +52,7 @@ export class DuoSheet {
         this._opts = opts;
         this._el = null;
         this._backdrop = null;
+        this._kb = null;
         this._open = false;
     }
 
@@ -80,6 +81,7 @@ export class DuoSheet {
         this._backdrop = null;
         if (this._el) this._el.remove();
         this._el = null;
+        this._closeKeyboardSettings();
     }
 
     get open() {
@@ -122,6 +124,7 @@ export class DuoSheet {
         const flags = this._typingFlags(typing);
         flags.appendChild(this._hitDebug());
         el.appendChild(flags);
+        el.appendChild(this._keyboardSettingsButton());
         el.appendChild(this._resolution(form.resolution));
         el.appendChild(this._bitrate(form));
         el.appendChild(this._fps(form.fps));
@@ -208,6 +211,100 @@ export class DuoSheet {
             row.appendChild(label);
         }
         return row;
+    }
+
+    _keyboardSettingsButton() {
+        const row = document.createElement('div');
+        row.className = 'duo-sheet-actions';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-secondary';
+        btn.dataset.kbSettings = '1';
+        btn.textContent = t('duo.kbSettings');
+        btn.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this.close();
+            this._openKeyboardSettings();
+        });
+        row.appendChild(btn);
+        return row;
+    }
+
+    _picture() {
+        const overlay =
+            this._parent && this._parent.closest && this._parent.closest('.stream-overlay');
+        return (overlay && overlay.querySelector('.stream-canvas-area')) || this._parent;
+    }
+
+    _openKeyboardSettings() {
+        this._closeKeyboardSettings();
+        const card = document.createElement('div');
+        card.className = 'duo-kb-settings';
+        card.addEventListener('pointerdown', (e) => e.stopPropagation());
+        const title = document.createElement('h2');
+        title.textContent = t('duo.kbSettings');
+        card.appendChild(title);
+        const typing = readTypingSettings(this._opts.storage);
+        card.appendChild(
+            this._kbToggle(
+                'swapEscCaps',
+                typing.swapEscCaps,
+                'duo.swapEscCaps',
+                'duo.swapEscCapsHint',
+            ),
+        );
+        card.appendChild(
+            this._kbToggle(
+                'nextLetter',
+                typing.nextLetter,
+                'duo.nextLetterBias',
+                'duo.nextLetterBiasHint',
+            ),
+        );
+        card.appendChild(this._kbToggle('click', typing.click, 'duo.keyClick', 'duo.keyClickHint'));
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'btn btn-secondary duo-kb-settings-close';
+        close.textContent = t('duo.close');
+        close.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this._closeKeyboardSettings();
+        });
+        card.appendChild(close);
+        this._picture().appendChild(card);
+        this._kb = card;
+    }
+
+    _kbToggle(field, on, labelKey, hintKey) {
+        const row = document.createElement('label');
+        row.className = 'duo-kb-toggle';
+        const text = document.createElement('span');
+        text.className = 'duo-kb-toggle-copy';
+        const name = document.createElement('strong');
+        name.textContent = t(labelKey);
+        const hint = document.createElement('span');
+        hint.className = 'duo-kb-toggle-hint';
+        hint.textContent = t(hintKey);
+        text.append(name, hint);
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.checked = !!on;
+        input.dataset.kb = field;
+        input.addEventListener('change', () => {
+            const next = readTypingSettings(this._opts.storage);
+            next[field] = input.checked;
+            writeTypingSettings(this._opts.storage, next);
+            if (this._opts.onTyping) this._opts.onTyping(next);
+        });
+        row.append(text, input);
+        return row;
+    }
+
+    _closeKeyboardSettings() {
+        if (this._kb) this._kb.remove();
+        this._kb = null;
     }
 
     _hitDebug() {

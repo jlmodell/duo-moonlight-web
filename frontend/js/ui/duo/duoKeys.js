@@ -32,7 +32,61 @@ function key(label, vk, extra = {}) {
 }
 
 function letter(ch) {
-    return key(ch.toUpperCase(), ch.toUpperCase().charCodeAt(0), { char: ch });
+    return key(ch, ch.toUpperCase().charCodeAt(0), { char: ch, letter: true });
+}
+
+/** Unshifted character → the legend Shift types. */
+export const SHIFT_LEGEND = {
+    '`': '~',
+    1: '!',
+    2: '@',
+    3: '#',
+    4: '$',
+    5: '%',
+    6: '^',
+    7: '&',
+    8: '*',
+    9: '(',
+    0: ')',
+    '-': '_',
+    '=': '+',
+    '[': '{',
+    ']': '}',
+    '\\': '|',
+    ';': ':',
+    "'": '"',
+    ',': '<',
+    '.': '>',
+    '/': '?',
+};
+
+/**
+ * What a key face should read.
+ * @param {{label: string, char?: string, letter?: boolean}} key
+ * @param {{shift?: boolean, caps?: boolean}} state
+ */
+export function legendFor(key, state = {}) {
+    const shift = !!state.shift;
+    const caps = !!state.caps;
+    if (key.letter && key.char) {
+        const upper = shift !== caps;
+        return upper ? key.char.toUpperCase() : key.char.toLowerCase();
+    }
+    if (shift && key.char && SHIFT_LEGEND[key.char]) return SHIFT_LEGEND[key.char];
+    if (state.fn && key.fnLabel) return key.fnLabel;
+    return key.label;
+}
+
+/** @param {Record<string, string>} mods @param {string} [tail] */
+export function comboLabel(mods, tail) {
+    const parts = [];
+    if (mods.ctrl && mods.ctrl !== 'off') parts.push('Ctrl');
+    if (mods.shift && mods.shift !== 'off') parts.push('Shift');
+    if (mods.alt && mods.alt !== 'off') parts.push('Alt');
+    if (mods.meta && mods.meta !== 'off') parts.push('Win');
+    if (!parts.length) return '';
+    parts.push(tail || '…');
+    return parts.join(' + ');
 }
 
 function digit(ch) {
@@ -48,33 +102,41 @@ function fKey(n) {
 }
 
 /**
- * Rows of the full-width keyboard. Fn swaps the number row for F1–F12 and
- * Del, and adds Home, End, PgUp and PgDn. It is a local layer, not a key
- * the host sees. A tap on Ctrl, Alt, Shift or Win latches; a second tap
- * locks it.
- * @param {boolean} [fn]
+ * Rows of the 75% keyboard. F-keys stay on the slim top row. Fn turns the
+ * arrow keys into Home, End, PgUp and PgDn. A tap on Ctrl, Alt, Shift or Win
+ * latches; a second tap locks it.
+ * @param {boolean|{fn?: boolean, swapEscCaps?: boolean}} [opts]
  */
-export function keyboardRows(fn = false) {
-    const number = fn
-        ? [
-              key('Esc', 0x1b, { flex: 1.15 }),
-              ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(fKey),
-              key('Del', 0x2e, { flex: 1.2 }),
-          ]
-        : [
-              key('Esc', 0x1b, { flex: 1.15 }),
-              key('Tab', 0x09, { flex: 1.25 }),
-              symbol('`', '`'),
-              ...['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].map(digit),
-              symbol('-', '-'),
-              symbol('=', '='),
-              key('Bksp', 0x08, { flex: 1.6 }),
-          ];
-    const rows = [
+export function keyboardRows(opts = false) {
+    const swap = !!(opts && opts.swapEscCaps);
+    const corner = swap
+        ? key('Caps', 0x14, { flex: 1.15, caps: true, danger: true })
+        : key('Esc', 0x1b, { flex: 1.15, danger: true });
+    const homeLead = swap
+        ? key('Esc', 0x1b, { flex: 1.45, danger: true })
+        : key('Caps', 0x14, { flex: 1.45, caps: true, danger: true });
+    const number = [
+        symbol('`', '`'),
+        ...['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].map(digit),
+        symbol('-', '-'),
+        symbol('=', '='),
+        key('Bksp', 0x08, { flex: 1.7, danger: true, repeat: true }),
+    ];
+    return [
+        {
+            id: 'fnrow',
+            slim: true,
+            keys: [
+                corner,
+                ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(fKey),
+                key('Del', 0x2e, { flex: 1.15, repeat: true }),
+            ],
+        },
         { id: 'number', keys: number },
         {
             id: 'qwerty',
             keys: [
+                key('Tab', 0x09, { flex: 1.35 }),
                 ...'qwertyuiop'.split('').map(letter),
                 symbol('[', '['),
                 symbol(']', ']'),
@@ -84,62 +146,56 @@ export function keyboardRows(fn = false) {
         {
             id: 'home',
             keys: [
+                homeLead,
                 ...'asdfghjkl'.split('').map(letter),
                 symbol(';', ';'),
                 symbol("'", "'"),
-                key('Enter', 0x0d, { flex: 1.7 }),
+                key('Enter', 0x0d, { flex: 1.7, danger: true }),
             ],
         },
         {
             id: 'shift',
             keys: [
-                key('Shift', MOD_VK.shift, { mod: 'shift', flex: 1.7 }),
+                key('Shift', MOD_VK.shift, { mod: 'shift', flex: 1.7, danger: true }),
                 ...'zxcvbnm'.split('').map(letter),
                 symbol(',', ','),
                 symbol('.', '.'),
                 symbol('/', '/'),
-                key('Shift', MOD_VK.shift, { mod: 'shift', flex: 1.7 }),
+                key('↑', 0x26, { flex: 0.95, repeat: true, fnVk: 0x21, fnLabel: 'PgUp' }),
+                key('Shift', MOD_VK.shift, { mod: 'shift', flex: 1.35, danger: true }),
             ],
         },
         {
             id: 'mods',
             keys: [
-                key('Fn', 0, { fn: true, flex: 0.9 }),
-                key('Ctrl', MOD_VK.ctrl, { mod: 'ctrl', flex: 1.05 }),
-                key('Alt', MOD_VK.alt, { mod: 'alt', flex: 0.95 }),
-                key('Win', MOD_VK.meta, { mod: 'meta', flex: 0.95 }),
-                key('Space', 0x20, { char: ' ', flex: 4.4 }),
-                key('Win', MOD_VK.meta, { mod: 'meta', flex: 0.95 }),
-                key('Alt', MOD_VK.alt, { mod: 'alt', flex: 0.95 }),
-                key('←', 0x25, { flex: 0.8 }),
-                key('↓', 0x28, { flex: 0.8 }),
-                key('↑', 0x26, { flex: 0.8 }),
-                key('→', 0x27, { flex: 0.8 }),
+                key('Ctrl', MOD_VK.ctrl, { mod: 'ctrl', flex: 1.15 }),
+                key('Win', MOD_VK.meta, { mod: 'meta', flex: 1.05 }),
+                key('Alt', MOD_VK.alt, { mod: 'alt', flex: 1.05 }),
+                key('Nav', 0, { nav: true, flex: 1.15 }),
+                key('Space', 0x20, { char: ' ', flex: 3.6 }),
+                key('Alt', MOD_VK.alt, { mod: 'alt', flex: 1.05 }),
+                key('Fn', 0, { fn: true, flex: 0.95 }),
+                key('←', 0x25, { flex: 0.9, repeat: true, fnVk: 0x24, fnLabel: 'Home' }),
+                key('↓', 0x28, { flex: 0.9, repeat: true, fnVk: 0x22, fnLabel: 'PgDn' }),
+                key('→', 0x27, { flex: 0.9, repeat: true, fnVk: 0x23, fnLabel: 'End' }),
             ],
         },
     ];
-    if (fn) {
-        rows.splice(1, 0, {
-            id: 'nav',
-            keys: [
-                key('Home', 0x24, { flex: 1.2 }),
-                key('End', 0x23, { flex: 1.2 }),
-                key('PgUp', 0x21, { flex: 1.2 }),
-                key('PgDn', 0x22, { flex: 1.2 }),
-            ],
-        });
-    }
-    return rows;
 }
 
 /** Every host key the keyboard can send, Fn layer included. */
 export function keyboardKeyCodes() {
-    const codes = new Set();
+    const codes = new Set([0x14, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28]);
     for (const layer of [false, true]) {
         for (const row of keyboardRows(layer)) {
             for (const k of row.keys) {
                 if (k.vk) codes.add(k.vk);
             }
+        }
+    }
+    for (const row of keyboardRows({ swapEscCaps: true })) {
+        for (const k of row.keys) {
+            if (k.vk) codes.add(k.vk);
         }
     }
     return codes;

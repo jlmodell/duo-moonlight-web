@@ -1492,6 +1492,7 @@
         "editOpacity": "Opacity",
         "haptic": "Key haptic",
         "keyClick": "Key click",
+        "keyClickHint": "A short tick on each key. Off until you turn it on",
         "swipe": "Swipe",
         "track": "Track",
         "lowQuality": "Low quality",
@@ -1506,6 +1507,16 @@
         "apps": "Apps",
         "appsTitle": "Apps",
         "appsCurrent": "On screen now",
-        "appsQuit": "Quit current app"
+        "appsQuit": "Quit current app",
+        "kbSettings": "Keyboard Settings",
+        "swapEscCaps": "Swap Esc ↔ Caps Lock (Vim)",
+        "swapEscCapsHint": "Esc moves to the home row for Vim",
+        "nextLetterBias": "Next-letter touch bias",
+        "nextLetterBiasHint": "Gently favor likely next letters near key borders",
+        "abcKeyboard": "ABC · Keyboard",
+        "motionHint": "Motion mode · tap ABC to return",
+        "motionLeft": "Left",
+        "motionRight": "Right",
+        "comboClear": "Clear modifiers"
     }
 }
